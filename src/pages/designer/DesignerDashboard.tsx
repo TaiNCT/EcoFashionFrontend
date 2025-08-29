@@ -7,6 +7,7 @@ import {
   CardContent,
   CardHeader,
   CardMedia,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
@@ -14,12 +15,19 @@ import {
   DialogTitle,
   Divider,
   FormControl,
+  FormControlLabel,
+  FormGroup,
   FormHelperText,
+  FormLabel,
   Grid,
   IconButton,
+  ImageList,
+  ImageListItem,
   InputLabel,
   MenuItem,
   Paper,
+  Radio,
+  RadioGroup,
   Rating,
   Select,
   Stack,
@@ -30,13 +38,17 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
   Tabs,
   TextField,
   Typography,
+  Tooltip,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import LocalMallOutlinedIcon from "@mui/icons-material/LocalMallOutlined";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import StarIcon from "@mui/icons-material/Star";
@@ -46,6 +58,7 @@ import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import DesignServicesOutlinedIcon from "@mui/icons-material/DesignServicesOutlined";
 import AddIcon from "@mui/icons-material/Add";
+import DesignerOrders from "./DesignerOrders";
 import {
   DressIcon,
   EcoIcon,
@@ -54,6 +67,7 @@ import {
   TrouserIcon,
 } from "../../assets/icons/icon";
 import EditIcon from "@mui/icons-material/Edit";
+import AddBusinessIcon from "@mui/icons-material/AddBusiness";
 import DeleteIcon from "@mui/icons-material/Delete";
 import WaterDropIcon from "@mui/icons-material/WaterDrop";
 import AirIcon from "@mui/icons-material/Air";
@@ -68,6 +82,8 @@ import { CircularProgress } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
+import SellIcon from "@mui/icons-material/Sell";
+
 //Chart
 import { Line } from "react-chartjs-2";
 import {
@@ -77,14 +93,16 @@ import {
   LinearScale,
   Title,
   CategoryScale,
-  Tooltip,
   Legend,
 } from "chart.js";
 import DesignService, {
   Design,
   DesignDraftDetails,
+  DesignMaterial,
   FullProductDetail,
+  MaterialInStored,
   StoredMaterial,
+  UpdateProductDetail,
 } from "../../services/api/designService";
 import { toast } from "react-toastify";
 import { useAuthStore } from "../../store/authStore";
@@ -101,8 +119,14 @@ import {
 } from "../../schemas/createProductSchema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import ProductService from "../../services/api/productService";
-import { Link } from "react-router-dom";
-import { useConfirm } from "material-ui-confirm";
+import { Link, useNavigate } from "react-router-dom";
+// import { useConfirm } from "material-ui-confirm";
+import InventoryTransactionsService, {
+  ProductInventoryTransactions,
+} from "../../services/api/inventoryTransactionsService";
+import { useCartStore } from "../../store/cartStore";
+import { Description } from "@mui/icons-material";
+import { OrderModel, ordersService } from "../../services/api/ordersService";
 // Register chart components
 ChartJS.register(
   LineElement,
@@ -110,11 +134,10 @@ ChartJS.register(
   LinearScale,
   Title,
   CategoryScale,
-  Tooltip,
   Legend
 );
 
-export default function DesignerDashBoard() {
+export default function DesignerDashboard() {
   window.scrollTo(0, 0);
   const stats = [
     {
@@ -147,70 +170,7 @@ export default function DesignerDashBoard() {
     },
   ];
 
-  const fashion_stats = [
-    {
-      title: "Tổng Thiết Kế",
-      value: "24",
-      subtitle: "Tất Cả Các Loại Thiết Kế",
-      icon: <LocalMallOutlinedIcon />,
-      color: "success.main",
-    },
-    {
-      title: "Doanh Thu",
-      value: "3.800.000đ",
-      subtitle: "Tổng Số Tiền Đã Thu",
-      icon: <TrendingUpIcon />,
-      color: "info.main",
-    },
-    {
-      title: "Thiết Kế Sắp Hết",
-      value: "24",
-      subtitle: "Thiết Kế Cần Thêm Hàng",
-      icon: <StarIcon />,
-      color: "warning.main",
-    },
-    {
-      title: "Tiết Kiếm Nước",
-      value: "24",
-      subtitle: "Lít / Tổng Tất Cả Sản Phẩm",
-      icon: <WaterDropIcon />,
-      color: "rgba(22, 163, 74, 1)",
-    },
-    {
-      title: "Giảm Khí CO2",
-      value: "18",
-      subtitle: "Kg / Tổng Tất Cả Sản Phẩm",
-      icon: <AirIcon />,
-      color: "rgba(22, 163, 74, 1)",
-    },
-    {
-      title: "Giảm Lượng Rác Thải",
-      value: "32",
-      subtitle: "Tấn / Tổng Tất Cả Sản Phẩm",
-      icon: <CompostIcon />,
-      color: "rgba(22, 163, 74, 1)",
-    },
-  ];
-
-  const messages = [
-    {
-      sender: "EcoTextiles",
-      timeSend: "2 giờ trước",
-      content: "Báo giá cho denim tái chế",
-    },
-    {
-      sender: "GreenFabrics",
-      timeSend: "5 giờ trước",
-      content: "Có vải cotton hữu cơ mới",
-    },
-    {
-      sender: "ReThread",
-      timeSend: "6 giờ trước",
-      content: "Xác nhận đơn hàng #RT-7842",
-    },
-  ];
-
-  const orders = [
+  const orders1 = [
     {
       orderId: "ORD-01",
       product: "Áo Khoác Denim Tái Chế",
@@ -228,22 +188,32 @@ export default function DesignerDashBoard() {
     },
   ];
 
+  //Get Designer Id
+  const { designerProfile } = useAuthStore();
+  //Order data
+  const [orders, setOrders] = useState<OrderModel[]>([]);
   //Design Data
   const [designs, setDesigns] = useState<Design[]>([]);
   //Material Data
-  const [storedMaterial, setStoredMaterial] = useState<StoredMaterial[]>([]);
+  const [storedMaterial, setStoredMaterial] = useState<MaterialInStored[]>([]);
   //Design Have Product Data
   const [designProduct, setDesignProduct] = useState<Design[]>([]);
   //Loading
   const [loading, setLoading] = useState(true);
+  //PageLoading
+  const [pageLoading, setPageLoading] = useState(true);
   //Error
   const [error, setError] = useState<string | null>(null);
   // Zustand stores
   const { getDesignerId } = useAuthStore();
   //Confirm delete
-  const confirm = useConfirm();
+  // const confirm = useConfirm();
   //Hiện thông tin product
   const [selectedDesign, setSelectedDesign] = useState(null);
+  //Lấy thông tin trong inventory
+  const [inventoryTransactions, setInventoryTransactions] = useState<
+    ProductInventoryTransactions[]
+  >([]);
 
   useEffect(() => {
     loadDesigners();
@@ -252,22 +222,31 @@ export default function DesignerDashBoard() {
   const loadDesigners = async () => {
     try {
       setLoading(true);
+      setPageLoading(true);
       setError(null);
+
+      //Get Order
+      const fetchedOrders = await ordersService.getOrdersBySeller(
+        designerProfile.designerId
+      );
+      setOrders(fetchedOrders || []);
+
       const designData = await DesignService.getAllDesignByDesigner(
         getDesignerId()
       );
       setDesigns(designData);
 
-      const materialData = await DesignService.getStoredMaterial(
-        getDesignerId()
-      );
+      const materialData = await DesignService.getStoredMaterial();
       setStoredMaterial(materialData);
-      console.log("Stored Material: ", materialData);
 
       const designProductData = await DesignService.getAllDesignProuct(
         getDesignerId()
       );
       setDesignProduct(designProductData);
+
+      const inventoryTransactionsData =
+        await InventoryTransactionsService.getAllMaterialInventoryByDesigner();
+      setInventoryTransactions(inventoryTransactionsData);
     } catch (error: any) {
       const errorMessage =
         error.message || "Không thể tải danh sách nhà thiết kế";
@@ -275,7 +254,15 @@ export default function DesignerDashBoard() {
       toast.error(errorMessage, { position: "bottom-center" });
     } finally {
       setLoading(false);
+      setPageLoading(false);
     }
+  };
+
+  const reloadOrders = async () => {
+    const fetchedOrders = await ordersService.getOrdersBySeller(
+      designerProfile.designerId
+    );
+    setOrders(fetchedOrders || []);
   };
 
   //Get Material Used In Design
@@ -283,11 +270,87 @@ export default function DesignerDashBoard() {
     (design) => design.designId === selectedDesign?.designId
   );
 
+  const [selectedVariants, setSelectedVariants] = React.useState<number[]>([]);
+
+  // Chọn tất cả / bỏ chọn tất cả
+  const handleSelectAll = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!currentDesign?.designsVariants) return;
+
+    if (event.target.checked) {
+      setSelectedVariants(currentDesign.designsVariants.map((v) => v.id));
+    } else {
+      setSelectedVariants([]);
+    }
+  };
+
+  // Chọn từng variant
+  const handleSelectVariant = (variantId: number, checked: boolean) => {
+    if (checked) {
+      setSelectedVariants((prev) => [...prev, variantId]);
+    } else {
+      setSelectedVariants((prev) => prev.filter((id) => id !== variantId));
+    }
+  };
+
+  // Kiểm tra tất cả đã chọn
+  const allSelected =
+    currentDesign?.designsVariants &&
+    selectedVariants.length === currentDesign.designsVariants.length &&
+    currentDesign.designsVariants.length > 0;
+
+  const [productInfo, setProductInfo] = useState({
+    designId: 0,
+    productName: "",
+    description: "",
+    careInstruction: "",
+    designFeatures: {
+      ReduceWaste: false,
+      LowImpactDyes: false,
+      Durable: false,
+      EthicallyManufactured: false,
+    },
+    designImages: null,
+    files: null,
+  });
+
+  // Mỗi lần đổi currentDesign thì update state
+  useEffect(() => {
+    if (currentDesign) {
+      setProductInfo({
+        designId: currentDesign.designId || 0,
+        productName: currentDesign.name || "",
+        description: currentDesign.description || "",
+        careInstruction: currentDesign.careInstruction || "",
+        designFeatures: {
+          ReduceWaste: currentDesign.designFeatures?.reduceWaste || false,
+          LowImpactDyes: currentDesign.designFeatures?.lowImpactDyes || false,
+          Durable: currentDesign.designFeatures?.durable || false,
+          EthicallyManufactured:
+            currentDesign.designFeatures?.ethicallyManufactured || false,
+        },
+        designImages: null,
+        files: null,
+      });
+    }
+  }, [currentDesign]);
+
+  const [mainImage, setMainImage] = useState<string>("");
+  // Cập nhật state khi user nhập
+  const handleProductDetailChange = (field: string, value: string) => {
+    setProductInfo((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // Cập nhật checkbox
+  const handleDesignFeatureChange = (feature: string, checked: boolean) => {
+    setProductInfo((prev) => ({
+      ...prev,
+      designFeatures: { ...prev.designFeatures, [feature]: checked },
+    }));
+  };
+
   //Get Material Used In Stored
   const getMatchingStoredMaterials = () => {
     if (!currentDesign || !storedMaterial) return [];
-
-    console.log(currentDesign);
 
     // Lọc các storedMaterial có id trùng với material trong currentDesign
     return storedMaterial.filter((storedMat) =>
@@ -333,7 +396,7 @@ export default function DesignerDashBoard() {
   ];
 
   const [range, setRange] = useState("year");
-
+  const navigate = useNavigate();
   const getCurrentData = () => {
     if (range === "week") return weekData;
     if (range === "month") return monthData;
@@ -349,33 +412,35 @@ export default function DesignerDashBoard() {
     const tab = params.get("tab");
 
     if (tab === "design") setTabIndex(2);
+    navigate(location.pathname, { replace: true });
   }, [location.search]);
+
+  // run reloadOrders whenever tabIndex changes
+  useEffect(() => {
+    reloadOrders();
+  }, [tabIndex]);
 
   const handleChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabIndex(newValue);
   };
 
-  const generateMockMaterial = (inventory: StoredMaterial[]) => {
+  const generateMockMaterial = (inventory: MaterialInStored[]) => {
     return inventory.map((inventory) => ({
       id: inventory.materialId,
-      material: inventory.material.name,
+      material: inventory.name,
       quantity: inventory.quantity,
-      status:
-        inventory.quantity <= 0
-          ? "Hết Hàng"
-          : inventory.quantity < 30
-          ? "Sắp Hết Hàng"
-          : "Còn Hàng",
-      supplier: inventory.material.supplierName,
+      quantityAvailable: inventory.quantityAvailable,
+      status: inventory.status,
+      supplier: inventory.supplierName,
       costPerUnit: new Intl.NumberFormat("vi-VN", {
         style: "currency",
         currency: "VND",
-      }).format(inventory.material.pricePerUnit * 1000),
+      }).format(inventory.pricePerUnit),
       totalValue: new Intl.NumberFormat("vi-VN", {
         style: "currency",
         currency: "VND",
-      }).format(inventory.cost),
-      creatAt: new Date(inventory.lastBuyDate).toLocaleString("vi-VN", {
+      }).format(inventory.pricePerUnit * inventory.quantity),
+      creatAt: new Date(inventory.lastUpdated).toLocaleString("vi-VN", {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
@@ -386,6 +451,7 @@ export default function DesignerDashBoard() {
     }));
   };
   type MaterialRow = ReturnType<typeof generateMockMaterial>[number];
+
   const material_columns: GridColDef<MaterialRow>[] = [
     { field: "id", headerName: "ID", width: 90 },
     {
@@ -422,10 +488,10 @@ export default function DesignerDashBoard() {
           | "success"
           | "primary" = "default";
         switch (params.value) {
-          case "Còn Hàng":
+          case "Còn Hàng":
             color = "success";
             break;
-          case "Sắp Hết Hàng":
+          case "Còn Ít":
             color = "warning";
             break;
           case "Hết Hàng":
@@ -464,6 +530,12 @@ export default function DesignerDashBoard() {
       flex: 1,
     },
     {
+      field: "quantityAvailable",
+      headerName: "NCC Còn (m)",
+      width: 110,
+      flex: 1,
+    },
+    {
       field: "actions",
       headerName: "Hành Động",
       width: 120,
@@ -472,29 +544,126 @@ export default function DesignerDashBoard() {
       headerAlign: "right",
       disableColumnMenu: true,
       renderCell: (params) => {
-        const handleEdit = () => {
-          // Replace with your edit logic
-          console.log("Edit item:", params.row);
+        const [openDialog, setOpenDialog] = useState(false);
+        const [quantity, setQuantity] = useState(1);
+
+        const handleOpenDialog = () => {
+          setOpenDialog(true);
         };
 
-        const handleDelete = () => {
-          // Replace with your delete logic
-          console.log("Delete item:", params.row);
+        const handleCloseDialog = () => {
+          setOpenDialog(false);
+          setQuantity(1);
+        };
+
+        const handleMaterialToCart = async (
+          material: any,
+          quantity: number
+        ) => {
+          const safeQuantity = Math.abs(quantity);
+          const available = material.quantityAvailable || 0;
+
+          if (safeQuantity === 0) {
+            toast.error("Số lượng phải lớn hơn 0!");
+            return;
+          }
+
+          let finalQuantity = safeQuantity;
+
+          if (safeQuantity > available) {
+            finalQuantity = available; // 🔑 lấy toàn bộ tồn kho
+            toast.warning(
+              `Bạn yêu cầu ${safeQuantity} mét nhưng chỉ còn ${available} mét. Đã thêm toàn bộ tồn kho vào giỏ hàng.`
+            );
+          }
+
+          await addToCart({
+            materialId: material.id || 0,
+            quantity: finalQuantity,
+          });
+
+          setOpenCreateDialog(false);
+
+          toast.success(
+            `Đã thêm ${finalQuantity} mét ${
+              material.name || "Nguyên liệu"
+            } vào giỏ hàng! 💡 Kiểm tra số lượng trong giỏ hàng.`
+          );
         };
 
         return (
-          <Box
-            sx={{ display: "flex", justifyContent: "flex-end", width: "100%" }}
-          >
-            <Stack direction="row" spacing={1}>
-              <IconButton size="small" onClick={handleEdit} color="primary">
-                <EditIcon fontSize="small" />
-              </IconButton>
-              <IconButton size="small" onClick={handleDelete} color="error">
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Stack>
-          </Box>
+          <>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "flex-end",
+                width: "100%",
+              }}
+            >
+              <Stack direction="row" spacing={1}>
+                <Tooltip title="Mua Vật Liệu" arrow>
+                  <IconButton
+                    size="small"
+                    onClick={handleOpenDialog}
+                    color="primary"
+                  >
+                    <AddBusinessIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            </Box>
+
+            <Dialog open={openDialog} onClose={handleCloseDialog}>
+              <DialogTitle>Xác nhận thêm vào giỏ hàng</DialogTitle>
+              <DialogContent dividers>
+                <Box mb={2}>
+                  Bạn có chắc muốn thêm <strong>{params.row.material}</strong>{" "}
+                  vào giỏ hàng không?
+                </Box>
+                <Box
+                  display="flex"
+                  alignItems="center"
+                  justifyContent={"space-between"}
+                  width={"100%"}
+                  gap={1}
+                  mb={2}
+                >
+                  <TextField
+                    label="Số lượng"
+                    type="number"
+                    value={quantity}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      const max = params.row.quantityAvailable || 9999;
+                      if (val < 1) setQuantity(1);
+                      else if (val > max) setQuantity(max);
+                      else setQuantity(val);
+                    }}
+                    InputProps={{
+                      inputProps: {
+                        min: 1,
+                        max: params.row.quantityAvailable || 9999,
+                      },
+                    }}
+                    sx={{ width: "100%" }}
+                  />
+                  <Typography variant="body2">
+                    /{params.row.quantityAvailable}m
+                  </Typography>
+                </Box>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={handleCloseDialog}>Hủy</Button>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  onClick={() => handleMaterialToCart(params.row, quantity)}
+                >
+                  Thêm vào giỏ
+                </Button>
+              </DialogActions>
+            </Dialog>
+          </>
         );
       },
       flex: 1,
@@ -503,7 +672,7 @@ export default function DesignerDashBoard() {
 
   const totalMaterials = storedMaterial.length;
   const totalCost = storedMaterial.reduce(
-    (sum, m) => sum + m.material.pricePerUnit * 1000 * m.quantity,
+    (sum, m) => sum + m.pricePerUnit * m.quantity,
     0
   );
   const lowStockCount = storedMaterial.filter(
@@ -537,7 +706,7 @@ export default function DesignerDashBoard() {
       title: "Tổng Mét Vải Hiện Có",
       value: totalMeters.toLocaleString("vi-VN"),
       subtitle: "Mét Vải Hiện Có Trong Kho",
-      icon: <GroupIcon />,
+      icon: <SellIcon />,
       color: "warning.main",
     },
   ];
@@ -655,7 +824,7 @@ export default function DesignerDashBoard() {
   const getDesignDraftDetail = async (designId: number) => {
     try {
       const response = await DesignService.getDesignDraftDetailAsync(designId);
-      setDesignDraftDetail(response); // giờ OK
+      setDesignDraftDetail(response);
     } catch (error) {
       console.error(error);
       toast.error("Không thể tải danh sách variant");
@@ -786,7 +955,7 @@ export default function DesignerDashBoard() {
     },
     {
       field: "designVariants",
-      headerName: "Biến Thể",
+      headerName: "Kế Hoạch Thiết Kế",
       width: 110,
       flex: 1,
       renderCell: (params) => {
@@ -796,7 +965,7 @@ export default function DesignerDashBoard() {
 
         return (
           <Chip
-            label={hasVariants ? "Có Biến Thể" : "Chưa Có"}
+            label={hasVariants ? "Có Kế Hoạch" : "Chưa Có"}
             size="medium"
             sx={{
               bgcolor: hasVariants ? "success.main" : "grey.500",
@@ -821,35 +990,41 @@ export default function DesignerDashBoard() {
             sx={{ display: "flex", justifyContent: "flex-end", width: "100%" }}
           >
             <Stack direction="row" spacing={1}>
-              <IconButton
-                size="small"
-                onClick={() => handleViewDesignDraftDetail(params.row)}
-                color="primary"
-              >
-                <VisibilityIcon fontSize="small" />
-              </IconButton>
-              <IconButton
-                size="small"
-                onClick={() => handleEdit(params.row)}
-                color="primary"
-              >
-                <EditIcon fontSize="small" />
-              </IconButton>
-              <IconButton
-                size="small"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Bạn có chắc chắn muốn xoá variant này không?"
-                    )
-                  ) {
-                    handleDeleteDesign(params.row.id);
-                  }
-                }}
-                color="error"
-              >
-                <DeleteIcon fontSize="small" />
-              </IconButton>
+              <Tooltip title="Thông tin rập" arrow>
+                <IconButton
+                  size="small"
+                  onClick={() => handleViewDesignDraftDetail(params.row)}
+                  color="primary"
+                >
+                  <VisibilityIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Chi tiết kế hoạch" arrow>
+                <IconButton
+                  size="small"
+                  onClick={() => handleEdit(params.row)}
+                  color="primary"
+                >
+                  <EditIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Xóa rập" arrow>
+                <IconButton
+                  size="small"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Bạn có chắc chắn muốn xoá variant này không?"
+                      )
+                    ) {
+                      handleDeleteDesign(params.row.id);
+                    }
+                  }}
+                  color="error"
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </Stack>
           </Box>
         );
@@ -862,7 +1037,7 @@ export default function DesignerDashBoard() {
     try {
       const result = await DesignService.deleteDesign(designId);
       if (result) {
-        // 🔄 Reload lại danh sách từ server
+        //Reload lại danh sách từ server
         const designData = await DesignService.getAllDesignByDesigner(
           getDesignerId()
         );
@@ -951,7 +1126,7 @@ export default function DesignerDashBoard() {
         addNewVariant
       );
 
-      // 🔄 Reload lại danh sách từ server
+      //Reload lại danh sách từ server
       await getVariantByDesignId(selectedItem.id);
 
       toast.success("Lưu thành công!");
@@ -970,35 +1145,102 @@ export default function DesignerDashBoard() {
   };
 
   const colorOptions = [
-    { name: "Đen (Black)", hex: "#000000" },
-    { name: "Trắng (White)", hex: "#FFFFFF" },
-    { name: "Đỏ (Red)", hex: "#FF0000" },
-    { name: "Xanh lá (Green)", hex: "#008000" },
-    { name: "Xanh dương (Blue)", hex: "#0000FF" },
-    { name: "Vàng (Yellow)", hex: "#FFFF00" },
-    { name: "Lục lam (Cyan/Aqua)", hex: "#00FFFF" },
-    { name: "Đỏ tươi (Magenta/Fuchsia)", hex: "#FF00FF" },
-    { name: "Bạc (Silver)", hex: "#C0C0C0" },
-    { name: "Xám (Gray)", hex: "#808080" },
-    { name: "Nâu (Maroon)", hex: "#800000" },
+    { name: "Đen", hex: "#000000" },
+    { name: "Trắng", hex: "#FFFFFF" },
+    { name: "Đỏ", hex: "#FF0000" },
+    { name: "Xanh lá", hex: "#008000" },
+    { name: "Xanh dương", hex: "#0000FF" },
+    { name: "Vàng", hex: "#FFFF00" },
+    { name: "Lục lam", hex: "#00FFFF" },
+    { name: "Đỏ tươi", hex: "#FF00FF" },
+    { name: "Bạc", hex: "#C0C0C0" },
+    { name: "Xám", hex: "#808080" },
+    { name: "Nâu", hex: "#800000" },
   ];
 
   //Design Product
   //Open DesignProduct Dialog
-  const [openViewDialog, setOpenViewDialog] = React.useState(false);
+  const [openViewProductDialog, setOpenViewProductDialog] =
+    React.useState(false);
   const [selectedDesignProduct, setSelectedDesignProduct] =
     React.useState<DesignProductRow | null>(null);
 
-  const handleView = (item: DesignProductRow) => {
+  //Open DesignProductDetail Dialog
+  const [openViewProductDetailDialog, setOpenViewProductDetailDialog] =
+    React.useState(false);
+  const [selectedProductDetail, setSelectedProductDetail] =
+    React.useState<DesignProductRow | null>(null);
+  //Edit Design Product Detail
+  const [editMode, setEditMode] = useState(false);
+
+  const handleViewProduct = (item: DesignProductRow) => {
     setSelectedDesignProduct(item);
-    setOpenViewDialog(true);
+    setOpenViewProductDialog(true);
+  };
+
+  const handleViewProductDetail = (item: any) => {
+    setSelectedProductDetail(item);
+    setOpenViewProductDetailDialog(true);
+  };
+
+  useEffect(() => {
+    const initialFiles: File[] = [];
+    if (selectedProductDetail) {
+      setProductInfo({
+        designId: selectedProductDetail.id || 0,
+        productName: selectedProductDetail.title || "",
+        description: selectedProductDetail.description || "",
+        careInstruction: selectedProductDetail.careInstruction || "",
+        designFeatures: {
+          ReduceWaste:
+            selectedProductDetail.designFeatures?.reduceWaste || false,
+          LowImpactDyes:
+            selectedProductDetail.designFeatures?.lowImpactDyes || false,
+          Durable: selectedProductDetail.designFeatures?.durable || false,
+          EthicallyManufactured:
+            selectedProductDetail.designFeatures?.ethicallyManufactured ||
+            false,
+        },
+        designImages: selectedProductDetail?.image,
+        files: initialFiles,
+      });
+    }
+  }, [selectedProductDetail]);
+
+  // Cập nhật mainImage khi designImages thay đổi
+  useEffect(() => {
+    if (productInfo.designImages && productInfo.designImages.length > 0) {
+      setMainImage(productInfo.designImages[0]);
+    } else {
+      setMainImage(""); // hoặc một placeholder image
+    }
+  }, [productInfo.designImages]);
+
+  const handleUpdateProductDetail = async () => {
+    setLoading(true); // bật loading trước
+    try {
+      await DesignService.updateProductDetailAsync(productInfo);
+      toast.success("Cập nhật thành công!");
+      if (tabIndex === 1) {
+        reloadTabProduct();
+        reloadTab2();
+      }
+    } catch (err: any) {
+      console.error("Cập nhật thất bại:", err);
+      toast.error(err.message || "Có lỗi khi cập nhật");
+    } finally {
+      setLoading(false); // tắt loading
+    }
   };
 
   const generateMockDesignProducts = (designs: Design[]) => {
     return designs.map((design) => ({
       id: design.designId,
       title: design.name,
-      image: design.designImageUrls[0] || "", // hoặc ảnh mặc địn
+      image:
+        design.designImageUrls && design.designImageUrls.length > 0
+          ? design.designImageUrls
+          : [""],
       price: new Intl.NumberFormat("vi-VN", {
         style: "currency",
         currency: "VND",
@@ -1006,11 +1248,15 @@ export default function DesignerDashBoard() {
       recycledPercentage: design.recycledPercentage,
       material: design.materials?.map((mat) => mat.materialName) || [],
       typeName: design.itemTypeName,
+      description: design.description,
+      careInstruction: design.careInstruction,
+      designFeatures: design.designFeatures,
     }));
   };
 
   type DesignProductRow = ReturnType<typeof generateMockDesignProducts>[number];
 
+  //Sản Phẩm
   const designProduct_columns: GridColDef<DesignProductRow>[] = [
     { field: "id", headerName: "ID", width: 90 },
     {
@@ -1019,50 +1265,31 @@ export default function DesignerDashBoard() {
       width: 110,
       flex: 1,
       renderCell: (params) => {
+        const imageUrl =
+          params.row.image && params.row.image.length > 0
+            ? params.row.image[0] // ✅ chỉ lấy hình đầu tiên
+            : DesignDefaultImage;
+
         return (
-          <>
-            {params.row.image ? (
-              <Box
-                sx={{
-                  display: "flex",
-                  height: "100%",
-                  width: "100%",
-                }}
-                onClick={() => handleClickOpen(params.row.image)}
-              >
-                <img
-                  src={params.row.image}
-                  alt="Sản Phẩm"
-                  style={{
-                    width: 50,
-                    height: 50,
-                    objectFit: "cover",
-                    borderRadius: 8,
-                  }}
-                />
-              </Box>
-            ) : (
-              <Box
-                sx={{
-                  display: "flex",
-                  height: "100%",
-                  width: "100%",
-                }}
-                onClick={() => handleClickOpen(DesignDefaultImage)}
-              >
-                <img
-                  src={DesignDefaultImage}
-                  alt="Sản Phẩm"
-                  style={{
-                    width: 50,
-                    height: 50,
-                    objectFit: "cover",
-                    borderRadius: 8,
-                  }}
-                />
-              </Box>
-            )}
-          </>
+          <Box
+            sx={{
+              display: "flex",
+              height: "100%",
+              width: "100%",
+            }}
+            onClick={() => handleClickOpen(imageUrl)}
+          >
+            <img
+              src={imageUrl}
+              alt="Sản Phẩm"
+              style={{
+                width: 50,
+                height: 50,
+                objectFit: "cover",
+                borderRadius: 8,
+              }}
+            />
+          </Box>
         );
       },
     },
@@ -1115,7 +1342,6 @@ export default function DesignerDashBoard() {
       renderCell: (params) => {
         return (
           <Chip
-            // label={product.category.toUpperCase()}
             icon={
               <Box
                 sx={{
@@ -1156,13 +1382,24 @@ export default function DesignerDashBoard() {
             sx={{ display: "flex", justifyContent: "flex-end", width: "100%" }}
           >
             <Stack direction="row" spacing={1}>
-              <IconButton
-                size="small"
-                onClick={() => handleView(params.row)}
-                color="primary"
-              >
-                <VisibilityIcon fontSize="small" />
-              </IconButton>
+              <Tooltip title="Thông tin sản phẩm" arrow>
+                <IconButton
+                  size="small"
+                  onClick={() => handleViewProductDetail(params.row)}
+                  color="primary"
+                >
+                  <VisibilityIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Cập nhật sản phẩm" arrow>
+                <IconButton
+                  size="small"
+                  onClick={() => handleViewProduct(params.row)}
+                  color="primary"
+                >
+                  <EditIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </Stack>
           </Box>
         );
@@ -1175,10 +1412,10 @@ export default function DesignerDashBoard() {
     FullProductDetail[]
   >([]);
   useEffect(() => {
-    if (openViewDialog) {
+    if (openViewProductDialog) {
       getDesingProductDetail(selectedDesignProduct.id);
     }
-  }, [openViewDialog]);
+  }, [openViewProductDialog]);
 
   const getDesingProductDetail = async (id: number) => {
     try {
@@ -1195,7 +1432,6 @@ export default function DesignerDashBoard() {
 
   //Open CreateProduct Dialog
   const [openCreateDialog, setOpenCreateDialog] = React.useState(false);
-  const [pattern, setPattern] = useState();
 
   const handleOpenCreate = () => {
     setOpenCreateDialog(true);
@@ -1206,6 +1442,7 @@ export default function DesignerDashBoard() {
     handleSubmit,
     control,
     setValue,
+    getValues,
     watch,
     trigger,
     formState: { errors },
@@ -1218,7 +1455,21 @@ export default function DesignerDashBoard() {
   });
 
   const onSubmit = async (formData: CreateProductSchemaFormValues) => {
-    // Kiểm tra nguyên liệu trước
+    if (!selectedDesign) {
+      toast.error("Hãy Chọn 1 Rập Thiết Kế");
+      return;
+    }
+
+    const files: File[] = formData.images || [];
+    for (const file of files) {
+      const ext = file.name.split(".").pop()?.toLowerCase();
+      if (!["jpeg", "png"].includes(ext || "")) {
+        toast.error("Chỉ chấp nhận file PNG/JPEG");
+        return;
+      }
+    }
+
+    // Kiểm tra nguyên liệu
     const insufficientMaterial = currentDesign.materials.some((mat) => {
       const stored = matchingMaterials.find(
         (m) => m.materialId === mat.materialId
@@ -1228,25 +1479,54 @@ export default function DesignerDashBoard() {
 
     if (insufficientMaterial) {
       toast.error("Không đủ nguyên liệu để tạo sản phẩm");
-      return; // dừng submit
+      return;
     }
-
-    const payload = { ...formData };
-
-    console.log("📦 Payload gửi API:", payload);
 
     try {
       setLoading(true);
-      await ProductService.createDesignDraft(payload);
-      toast.success("Gửi đơn thành công!");
 
-      setOpenCreateDialog(false); // đóng dialog
-      if (tabIndex === 1) {
-        reloadTabProduct();
+      if (allSelected) {
+        //Chọn tất cả → giữ createDesignDraft
+        const payload = { ...formData };
+        await ProductService.createDesignDraft(payload);
+        await DesignService.updateProductDetailAsync(productInfo);
+
+        toast.success("Tạo sản phẩm thành công!");
+        if (tabIndex === 1) {
+          reloadTabProduct();
+          reloadTab2();
+        }
+        setOpenCreateDialog(false);
+      } else if (selectedVariants.length > 0 && currentDesign.designsVariants) {
+        //Chọn từng variant → gộp file + variants 1 lần
+        const variantsPayload = currentDesign.designsVariants
+          .filter((v) => selectedVariants.includes(v.id))
+          .map((v) => ({
+            SizeId: v.sizeId,
+            ColorCode: v.colorCode,
+            Quantity: v.quantity,
+          }));
+
+        const payload = {
+          designId: currentDesign.designId,
+          variants: JSON.stringify(variantsPayload),
+          files, // gửi file 1 lần
+        };
+
+        await ProductService.updateProductDetailAsync(payload);
+
+        toast.success("Tạo sản phẩm thành công!");
+        if (tabIndex === 1) {
+          reloadTabProduct();
+          reloadTab2();
+        }
+        setOpenCreateDialog(false);
+      } else {
+        toast.error("Vui lòng chọn ít nhất một variant hoặc tất cả");
       }
     } catch (err: any) {
-      toast.error(err.message);
-      console.error("❌ Error submitting application:", err);
+      console.error("❌ Error submitting:", err);
+      toast.error(err.message || "Có lỗi xảy ra!");
     } finally {
       setLoading(false);
     }
@@ -1258,8 +1538,12 @@ export default function DesignerDashBoard() {
         getDesignerId()
       );
       setDesignProduct(designProductData);
+
+      const inventoryTransactionsData =
+        await InventoryTransactionsService.getAllMaterialInventoryByDesigner();
+      setInventoryTransactions(inventoryTransactionsData);
     } catch (error) {
-      console.error("Lỗi khi load lại tab 2:", error);
+      console.error("Lỗi khi load lại sản phẩm:", error);
     }
   };
 
@@ -1291,7 +1575,7 @@ export default function DesignerDashBoard() {
     try {
       const result = await DesignVariantService.deleteVariant(variantId);
       if (result) {
-        // 🔄 Reload lại danh sách từ server
+        //Reload lại danh sách từ server
         await getVariantByDesignId(selectedItem.id);
         toast.success("Xoá thành công!");
       } else {
@@ -1356,9 +1640,14 @@ export default function DesignerDashBoard() {
       ),
     },
     { field: "ratio", headerName: "Tỉ Lệ", flex: 1, type: "number" },
+
     {
       field: "quantity",
-      headerName: "Số lượng",
+      headerName: (
+        <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          Số lượng <EditIcon fontSize="small" />
+        </span>
+      ) as any, // DataGrid yêu cầu string, nên cast sang any
       flex: 1,
       type: "number",
       editable: true,
@@ -1384,21 +1673,23 @@ export default function DesignerDashBoard() {
             sx={{ display: "flex", justifyContent: "flex-end", width: "100%" }}
           >
             <Stack direction="row" spacing={1}>
-              <IconButton
-                size="small"
-                color="error"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Bạn có chắc chắn muốn xoá variant này không?"
-                    )
-                  ) {
-                    handleDeleteVariant(params.row.variantId);
-                  }
-                }}
-              >
-                <DeleteIcon fontSize="small" />
-              </IconButton>
+              <Tooltip title="Xóa kế hoạch" arrow>
+                <IconButton
+                  size="small"
+                  color="error"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Bạn có chắc chắn muốn xoá variant này không?"
+                      )
+                    ) {
+                      handleDeleteVariant(params.row.variantId);
+                    }
+                  }}
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </Stack>
           </Box>
         );
@@ -1407,7 +1698,8 @@ export default function DesignerDashBoard() {
   ];
 
   //Datagrid Product
-  const product_columns = [
+
+  const product_columns: GridColDef<FullProductDetail>[] = [
     { field: "sku", headerName: "SKU", flex: 1 },
     { field: "sizeName", headerName: "Kích Thước", width: 120 },
     {
@@ -1441,9 +1733,536 @@ export default function DesignerDashBoard() {
         />
       ),
     },
+    {
+      field: "actions",
+      headerName: "",
+      width: 50,
+      sortable: false,
+      filterable: false,
+      headerAlign: "right",
+      disableColumnMenu: true,
+      renderCell: (params) => {
+        const [open, setOpen] = React.useState(false);
+        const [quantity, setQuantity] = React.useState(0);
+        const [designMaterial, setDesignMaterial] = React.useState<
+          DesignMaterial[]
+        >([]);
+
+        // tìm design theo designId của row
+        const design = designs.find((d) => d.designId === params.row.designId);
+
+        const getDesignMaterial = async () => {
+          const designMaterial =
+            await DesignService.getDesignMaterialByDesignId(
+              params.row.designId
+            );
+          setDesignMaterial(designMaterial);
+        };
+
+        const reloadTab = async () => {
+          const response = await DesignService.getDesignProductDetailsAsync(
+            params.row.designId,
+            getDesignerId()
+          );
+          setDesignProductDetail(response);
+        };
+
+        const handleSave = async () => {
+          const payload = {
+            designId: params.row.designId,
+            variants: JSON.stringify([
+              {
+                SizeId: params.row.sizeId, // nếu không có sizeId thì cần map từ sizeName
+                ColorCode: params.row.colorCode,
+                Quantity: quantity,
+              },
+            ]),
+          };
+
+          try {
+            const res = await ProductService.updateProductDetailAsync(payload);
+
+            toast.success("Update Thành Công");
+            reloadTab();
+            reloadTabProduct();
+            setOpen(false);
+          } catch (err) {
+            console.error(err);
+            alert("Không thể tạo sản phẩm");
+          }
+        };
+
+        const handleAddToCart = async (
+          material: any,
+          consumption: number,
+          designerStock: number
+        ) => {
+          // Lượng cần order thực tế
+          const neededQuantity = Math.max(consumption - designerStock, 0);
+
+          if (neededQuantity === 0) {
+            toast.info("Designer vẫn đủ nguyên liệu, không cần order!");
+            return;
+          }
+
+          // Kiểm tra tồn kho nhà cung cấp
+          let finalQuantity = neededQuantity;
+          if (neededQuantity > material.supplierStock) {
+            finalQuantity = material.supplierStock;
+            toast.warning(
+              `Số lượng yêu cầu vượt NCC còn: chỉ đặt hàng được ${material.supplierStock} m`
+            );
+          }
+
+          // Gọi API thêm vào giỏ hàng
+          await addToCart({
+            materialId: material.materialId || 0,
+            quantity: finalQuantity,
+          });
+
+          setOpenCreateDialog(false);
+
+          toast.success(
+            `Đã thêm ${finalQuantity} mét ${
+              material.materialName || "Nguyên liệu"
+            } vào giỏ hàng!`
+          );
+        };
+
+        return (
+          <>
+            <Tooltip title="Thêm Sản Phẩm" arrow>
+              <IconButton
+                size="small"
+                color="primary"
+                onClick={() => {
+                  setOpen(true);
+                  getDesignMaterial();
+                }}
+              >
+                <DesignServicesOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+
+            <Dialog
+              open={open}
+              onClose={() => setOpen(false)}
+              maxWidth="md"
+              fullWidth
+            >
+              <DialogTitle>
+                <Typography variant="h6" fontWeight="bold">
+                  Thêm sản phẩm
+                </Typography>
+              </DialogTitle>
+
+              <DialogContent dividers>
+                {/* Thông tin sản phẩm */}
+                <Box display={"flex"} alignItems={"center"}>
+                  <Grid flex={1}>
+                    <Typography variant="body1">
+                      <b>SKU:</b> {params.row.sku}
+                    </Typography>
+                    <Typography variant="body1">
+                      <b>Kích thước:</b> {params.row.sizeName}
+                    </Typography>
+                    <Typography variant="body1">
+                      <b>Tỉ lệ KT:</b> {params.row.sizeRatio}
+                    </Typography>
+                    <Typography
+                      variant="body1"
+                      sx={{ display: "flex", alignItems: "center", gap: 1 }}
+                    >
+                      <b>Màu sắc:</b>
+                      <Box
+                        sx={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: "50%",
+                          border: "1px solid #ccc",
+                          backgroundColor: params.row.colorCode,
+                        }}
+                      />
+                      {params.row.colorCode}
+                    </Typography>
+                  </Grid>
+                  <Grid flex={1}>
+                    <Box display="flex" alignItems="center" gap={1}>
+                      <Chip
+                        label={`Còn lại: ${params.row.quantityAvailable}`}
+                        color={
+                          params.row.quantityAvailable > 0 ? "success" : "error"
+                        }
+                        variant="outlined"
+                        sx={{ fontWeight: "bold", fontSize: "1rem" }}
+                      />
+                    </Box>
+                  </Grid>
+                </Box>
+
+                <Divider sx={{ my: 2 }} />
+
+                {/* Nguyên liệu */}
+                <Box>
+                  <Typography variant="h6" gutterBottom>
+                    Nguyên liệu
+                  </Typography>
+
+                  {designMaterial.length ? (
+                    <Table
+                      size="small"
+                      sx={{
+                        borderRadius: 2,
+                        overflow: "hidden",
+                        boxShadow: 2,
+                        "& .MuiTableRow-root.missing": {
+                          backgroundColor: "#ffeaea",
+                        },
+                      }}
+                    >
+                      <TableHead sx={{ backgroundColor: "#f5f5f5" }}>
+                        <TableRow>
+                          <TableCell>
+                            <b>Nguyên liệu</b>
+                          </TableCell>
+                          <TableCell align="center">
+                            <b>Tiêu hao</b>
+                          </TableCell>
+                          <TableCell align="center">
+                            <b>Tồn kho</b>
+                          </TableCell>
+                          <TableCell align="center">
+                            <b>Thao tác</b>
+                          </TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {designMaterial.map((m) => {
+                          const consumption = (
+                            m.requiredMeters *
+                            quantity *
+                            params.row.sizeRatio
+                          ).toFixed(1);
+
+                          const isMissing =
+                            parseFloat(consumption) > m.designerStock;
+
+                          return (
+                            <TableRow
+                              key={m.materialId}
+                              hover
+                              className={isMissing ? "missing" : ""}
+                            >
+                              <TableCell>
+                                <Typography>{m.materialName}</Typography>
+                                <Typography
+                                  variant="body2"
+                                  color="text.secondary"
+                                >
+                                  Yêu cầu gốc: {m.requiredMeters} m
+                                </Typography>
+                              </TableCell>
+                              <TableCell align="center">
+                                {consumption} m
+                              </TableCell>
+                              <TableCell align="center">
+                                {m.designerStock} m
+                              </TableCell>
+                              <TableCell align="center">
+                                {isMissing ? (
+                                  <Box>
+                                    <Button
+                                      variant="contained"
+                                      color="error"
+                                      size="small"
+                                      onClick={() =>
+                                        handleAddToCart(
+                                          m,
+                                          parseFloat(consumption),
+                                          m.designerStock
+                                        )
+                                      }
+                                    >
+                                      Order
+                                    </Button>
+                                    <Typography
+                                      variant="body2"
+                                      color="text.secondary"
+                                    >
+                                      NCC còn: {m.supplierStock} m
+                                    </Typography>
+                                  </Box>
+                                ) : (
+                                  <Typography
+                                    variant="body2"
+                                    color="success.main"
+                                  >
+                                    Đủ
+                                  </Typography>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  ) : (
+                    <Typography>Không có nguyên liệu</Typography>
+                  )}
+                </Box>
+
+                <Divider sx={{ my: 2 }} />
+
+                {/* Nhập số lượng */}
+                <Box mt={1}>
+                  <TextField
+                    label="Số lượng"
+                    type="number"
+                    fullWidth
+                    value={quantity}
+                    onChange={(e) => setQuantity(Number(e.target.value))}
+                    inputProps={{
+                      min: 1,
+                      max: params.row.quantityAvailable || 9999,
+                    }}
+                  />
+                </Box>
+              </DialogContent>
+
+              <DialogActions sx={{ p: 2 }}>
+                <Button onClick={() => setOpen(false)}>Đóng</Button>
+                <Button variant="contained" onClick={() => handleSave()}>
+                  Lưu
+                </Button>
+              </DialogActions>
+            </Dialog>
+          </>
+        );
+      },
+    },
   ];
 
-  return (
+  const generateMockInventoryTransaction = (
+    transaction: ProductInventoryTransactions[]
+  ) => {
+    return transaction.map((transaction) => ({
+      transactionId: transaction.transactionId,
+      inventoryId: transaction.inventoryId,
+      designName: transaction.designName,
+      itemName: transaction.itemName,
+      performedByUserId: transaction.performedByUserId,
+      quantityChanged: transaction.quantityChanged,
+      beforeQty: transaction.beforeQty,
+      afterQty: transaction.afterQty,
+      transactionDate: transaction.transactionDate,
+      transactionType: transaction.transactionType,
+      notes: transaction.notes,
+      inventoryType: transaction.inventoryType,
+    }));
+  };
+
+  type InventoryTransactionColumn = ReturnType<
+    typeof generateMockInventoryTransaction
+  >[number];
+
+  const [inventoryTransactionRows, setInventoryTransactionRows] = useState<
+    InventoryTransactionColumn[]
+  >([]);
+
+  const productTransaction_columns: GridColDef<InventoryTransactionColumn>[] = [
+    { field: "transactionId", headerName: "ID", width: 90 },
+    { field: "designName", headerName: "Sản Phẩm", flex: 1 },
+    { field: "itemName", headerName: "SKU", flex: 1 },
+    {
+      field: "transactionType",
+      headerName: "Loại GD",
+      width: 120,
+      renderCell: (params) => {
+        switch (params.value) {
+          case "Import":
+            return "Nhập kho";
+          case "Usage":
+            return "Sử dụng";
+          default:
+            return params.value;
+        }
+      },
+    },
+    {
+      field: "quantityChanged",
+      headerName: "Số lượng",
+      width: 120,
+      renderCell: (params) => {
+        const value = params.value as number;
+        return (
+          <span
+            style={{
+              color: value < 0 ? "red" : "green",
+              fontWeight: "bold",
+            }}
+          >
+            {value > 0 && "+"}
+            {value}
+          </span>
+        );
+      },
+    },
+    { field: "beforeQty", headerName: "Trước", width: 120 },
+    { field: "afterQty", headerName: "Sau", width: 120 },
+    {
+      field: "transactionDate",
+      headerName: "Ngày",
+      width: 220,
+      renderCell: (params) => {
+        const txDate = new Date(params.value as string);
+        const today = new Date();
+
+        const isToday =
+          txDate.getDate() === today.getDate() &&
+          txDate.getMonth() === today.getMonth() &&
+          txDate.getFullYear() === today.getFullYear();
+
+        return (
+          <>
+            {txDate.toLocaleString("vi-VN")}
+            {isToday && (
+              <Box
+                component="span"
+                sx={{
+                  ml: 1,
+                  px: 1,
+                  py: 0.2,
+                  borderRadius: "6px",
+                  fontSize: "0.75rem",
+                  fontWeight: "bold",
+                  color: "white",
+                  backgroundColor: "red",
+                }}
+              >
+                Mới
+              </Box>
+            )}
+          </>
+        );
+      },
+    },
+    { field: "notes", headerName: "Ghi chú", flex: 1 },
+  ];
+
+  const materialTransaction_columns: GridColDef<InventoryTransactionColumn>[] =
+    [
+      { field: "transactionId", headerName: "ID", width: 90 },
+      { field: "itemName", headerName: "Tên", flex: 1 },
+      {
+        field: "transactionType",
+        headerName: "Loại GD",
+        width: 120,
+        renderCell: (params) => {
+          switch (params.value) {
+            case "Import":
+              return "Nhập kho";
+            case "Usage":
+              return "Sử dụng";
+            default:
+              return params.value;
+          }
+        },
+      },
+      {
+        field: "quantityChanged",
+        headerName: "Số lượng (m)",
+        width: 120,
+        renderCell: (params) => {
+          const value = params.value as number;
+          return (
+            <span
+              style={{
+                color: value < 0 ? "red" : "green",
+                fontWeight: "bold",
+              }}
+            >
+              {value > 0 && "+"}
+              {value}
+            </span>
+          );
+        },
+      },
+      { field: "beforeQty", headerName: "Trước", width: 120 },
+      { field: "afterQty", headerName: "Sau", width: 120 },
+      {
+        field: "transactionDate",
+        headerName: "Ngày",
+        width: 220,
+        renderCell: (params) => {
+          const txDate = new Date(params.value as string);
+          const today = new Date();
+
+          const isToday =
+            txDate.getDate() === today.getDate() &&
+            txDate.getMonth() === today.getMonth() &&
+            txDate.getFullYear() === today.getFullYear();
+
+          return (
+            <>
+              {txDate.toLocaleString("vi-VN")}
+              {isToday && (
+                <Box
+                  component="span"
+                  sx={{
+                    ml: 1,
+                    px: 1,
+                    py: 0.2,
+                    borderRadius: "6px",
+                    fontSize: "0.75rem",
+                    fontWeight: "bold",
+                    color: "white",
+                    backgroundColor: "red",
+                  }}
+                >
+                  Mới
+                </Box>
+              )}
+            </>
+          );
+        },
+      },
+      { field: "notes", headerName: "Ghi chú", flex: 1 },
+    ];
+  const addToCart = useCartStore((state) => state.addToCart);
+
+  const handleAddToCart = async (material: any, quantity: number) => {
+    const safeQuantity = Math.abs(quantity);
+    const available = material.quantityAvailable || 0;
+
+    if (safeQuantity === 0) {
+      toast.error("Số lượng phải lớn hơn 0!");
+      return;
+    }
+
+    let finalQuantity = safeQuantity;
+
+    if (safeQuantity > available) {
+      finalQuantity = available; // 🔑 lấy toàn bộ tồn kho
+      toast.warning(
+        `Bạn yêu cầu ${safeQuantity} mét nhưng chỉ còn ${available} mét. Đã thêm toàn bộ tồn kho vào giỏ hàng.`
+      );
+    }
+
+    await addToCart({
+      materialId: material.materialId || 0,
+      quantity: finalQuantity,
+    });
+
+    setOpenCreateDialog(false);
+
+    toast.success(
+      `Đã thêm ${finalQuantity} mét ${
+        material.name || "Nguyên liệu"
+      } vào giỏ hàng! 💡 Kiểm tra số lượng trong giỏ hàng.`
+    );
+  };
+
+  return !pageLoading ? (
     <Box sx={{ width: "95%", margin: "auto" }}>
       {/* Top Part */}
       <Box sx={{ width: "100%", display: "flex" }}>
@@ -1457,71 +2276,15 @@ export default function DesignerDashBoard() {
           }}
         >
           <Typography sx={{ fontWeight: "bold", fontSize: "30px" }}>
-            Designer Dashboard
+            Trung Tâm Nhà Thiết Kế
           </Typography>
           <Typography>Chào mừng trở lại, {user?.fullName}</Typography>
         </Box>
-        {/* Button */}
-        {/* <Box sx={{ display: "flex", marginLeft: "auto", gap: 2, padding: 2 }}>
-          <Button
-            variant="outlined"
-            sx={{
-              borderColor: "black",
-              marginRight: "20px",
-              height: "60%",
-              margin: "auto",
-            }}
-          >
-            <Typography
-              sx={{
-                fontWeight: "bold",
-                color: "black",
-              }}
-            >
-              Tìm Kiếm Vật Liệu
-            </Typography>
-          </Button>
-          <Button
-            variant="contained"
-            size="small"
-            sx={{
-              backgroundColor: "rgba(22, 163, 74)",
-              "&:hover": { bgcolor: "white", color: "rgba(22, 163, 74)" },
-              px: 4,
-              py: 1.5,
-              height: "60%",
-              margin: "auto",
-            }}
-            href="/designer/dashboard/add"
-          >
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                gap: 1,
-              }}
-            >
-              <AddIcon />
-              <Typography
-                sx={{
-                  fontWeight: "bold",
-                  color: "white",
-                  "&:hover": {
-                    color: "rgba(22, 163, 74, 0.55)",
-                  },
-                }}
-              >
-                Thêm Sản Phẩm
-              </Typography>
-            </Box>
-          </Button>
-        </Box> */}
       </Box>
       {/* Tab Part */}
       <Box
         sx={{
-          width: "30%",
+          width: "70%",
           background: "rgba(241, 245, 249, 1)",
           display: "flex",
         }}
@@ -1561,7 +2324,7 @@ export default function DesignerDashBoard() {
             }}
           />
           <Tab
-            label="Thời Trang"
+            label="Kế Hoạch Thiết Kế"
             sx={{
               flex: 1,
               "&.Mui-selected": {
@@ -1572,6 +2335,16 @@ export default function DesignerDashBoard() {
           />
           <Tab
             label="Kho Vật Liệu"
+            sx={{
+              flex: 1,
+              "&.Mui-selected": {
+                color: "rgba(22, 163, 74)", // Màu khi được chọn
+                fontWeight: "bold", // Tuỳ chọn: in đậm
+              },
+            }}
+          />
+          <Tab
+            label="Quản Lý Đơn Hàng"
             sx={{
               flex: 1,
               "&.Mui-selected": {
@@ -1812,60 +2585,6 @@ export default function DesignerDashBoard() {
       {/* Tab Sản Phẩm */}
       {tabIndex === 1 && (
         <Box sx={{ width: "100%" }}>
-          {/* Product Stat */}
-          <Box
-            sx={{
-              width: "100%",
-              display: "flex",
-              gap: 3,
-            }}
-          >
-            {fashion_stats.map((item, index) => (
-              <Grid key={index} sx={{ flex: 1, margin: "20px 0" }}>
-                <Card
-                  variant="outlined"
-                  sx={{
-                    borderRadius: 2,
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
-                >
-                  <CardContent
-                    sx={{
-                      flex: 1,
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                    >
-                      <Typography variant="subtitle2" color="text.secondary">
-                        {item.title}
-                      </Typography>
-                      <Avatar
-                        sx={{ bgcolor: item.color, width: 35, height: 35 }}
-                      >
-                        {item.icon}
-                      </Avatar>
-                    </Stack>
-                    <Box>
-                      <Typography variant="h5" fontWeight="bold" mt={1}>
-                        {item.value}
-                      </Typography>
-                      <Typography variant="body2" color="success.main" mt={0.5}>
-                        {item.subtitle}
-                      </Typography>
-                    </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Box>
-
           {/* Tạo Mới Sản Phẩm */}
           <Box
             sx={{
@@ -1901,7 +2620,7 @@ export default function DesignerDashBoard() {
                     color: "black",
                   }}
                 >
-                  Tạo Sản Phẩm
+                  Tạo Lô Sản Phẩm
                 </Typography>
                 <Typography
                   sx={{
@@ -1909,7 +2628,7 @@ export default function DesignerDashBoard() {
                     opacity: "40%",
                   }}
                 >
-                  Tạo ra sản phẩm từ thiết kế
+                  Tạo ra lô sản phẩm theo kế hoạch
                 </Typography>
               </Box>
             </Button>
@@ -1917,14 +2636,14 @@ export default function DesignerDashBoard() {
           <Dialog
             open={openCreateDialog}
             onClose={() => setOpenCreateDialog(false)}
-            maxWidth="sm"
+            maxWidth="xl"
             fullWidth
             PaperProps={{
               component: "form",
               onSubmit: handleSubmit(onSubmit),
             }}
           >
-            <DialogTitle>Sản xuất từ rập</DialogTitle>
+            <DialogTitle>Sản Xuất Lô Sản Phẩm Theo Kế Hoạch</DialogTitle>
             <DialogContent>
               <Box
                 sx={{
@@ -1934,8 +2653,7 @@ export default function DesignerDashBoard() {
                   mt: 1,
                 }}
               >
-                {/* Chọn rập thiết kế */}
-                <Controller
+                <Controller // Chọn rập thiết kế
                   name="designId"
                   control={control}
                   defaultValue={0} // hoặc 0
@@ -1975,17 +2693,15 @@ export default function DesignerDashBoard() {
                                   gap: 1,
                                 }}
                               >
-                                {/* Ảnh thumbnail */}
-                                <Avatar
+                                <Avatar // Ảnh thumbnail
                                   src={
                                     design.drafSketches || DesignDefaultImage
                                   } // nếu không có ảnh thì dùng default
                                   alt={design.name}
                                   sx={{ width: 32, height: 32 }}
                                 />
-
-                                {/* Tên và score */}
-                                <Box>
+                                <Box //Tên và score
+                                >
                                   <Typography variant="body1">
                                     {design.name}
                                   </Typography>
@@ -2005,6 +2721,103 @@ export default function DesignerDashBoard() {
                     </FormControl>
                   )}
                 />
+
+                {currentDesign && (
+                  <Box>
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          checked={allSelected}
+                          indeterminate={
+                            selectedVariants.length > 0 && !allSelected
+                          }
+                          onChange={handleSelectAll}
+                        />
+                      }
+                      label="Chọn tất cả"
+                    />
+
+                    {/* Danh sách variants */}
+                    {currentDesign.designsVariants.map((variant) => {
+                      const isChecked = selectedVariants.includes(variant.id);
+
+                      return (
+                        <Box
+                          key={variant.id}
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 2,
+                            p: 1,
+                            borderBottom: "1px solid #eee",
+                          }}
+                        >
+                          <Checkbox
+                            checked={isChecked}
+                            onChange={(e) =>
+                              handleSelectVariant(variant.id, e.target.checked)
+                            }
+                          />
+
+                          <Typography variant="body2" flex={1}>
+                            Kế Hoạch #{variant.id}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            flex={1}
+                          >
+                            Kích Thước: {variant.sizeName}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            flex={1}
+                          >
+                            Tỷ lệ KT: {variant.ratio}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            flex={1}
+                          >
+                            Màu Sắc: {variant.colorCode}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            flex={1}
+                          >
+                            Số lượng:{" "}
+                            {new Intl.NumberFormat("vi-VN").format(
+                              variant.quantity
+                            )}
+                          </Typography>
+                        </Box>
+                      );
+                    })}
+
+                    {/* Tổng quantity của các variant đã chọn */}
+                    <Box
+                      sx={{
+                        display: "flex",
+                        justifyContent: "flex-end",
+                        p: 1,
+                        borderTop: "2px solid #ccc",
+                        mt: 1,
+                      }}
+                    >
+                      <Typography variant="subtitle2" color="primary">
+                        Tổng số lượng đã chọn:{" "}
+                        {new Intl.NumberFormat("vi-VN").format(
+                          currentDesign.designsVariants
+                            .filter((v) => selectedVariants.includes(v.id))
+                            .reduce((sum, v) => sum + v.quantity, 0)
+                        )}
+                      </Typography>
+                    </Box>
+                  </Box>
+                )}
                 <Box
                   sx={{
                     display: "flex",
@@ -2021,7 +2834,8 @@ export default function DesignerDashBoard() {
                         // Tổng quantity của tất cả variant
                         const totalQuantity =
                           currentDesign.designsVariants.reduce(
-                            (sum, variant) => sum + variant.quantity,
+                            (sum, variant) =>
+                              sum + variant.quantity * variant.ratio,
                             0
                           );
 
@@ -2038,13 +2852,14 @@ export default function DesignerDashBoard() {
                           >
                             <Box>
                               <Typography variant="body2">
-                                {mat.materialName}
+                                {mat.materialName}({mat.meterUsed}m)
                               </Typography>
                               <Typography
                                 variant="caption"
                                 color="text.secondary"
                               >
-                                Sử dụng: {mat.meterUsed * totalQuantity} m
+                                Sử dụng:{" "}
+                                {(mat.meterUsed * totalQuantity).toFixed(3)} m
                               </Typography>
                             </Box>
                           </Box>
@@ -2054,41 +2869,202 @@ export default function DesignerDashBoard() {
                   )}
 
                   {/* Danh sách stored material trùng với currentDesign */}
-                  {matchingMaterials && matchingMaterials.length > 0 && (
-                    <Box mt={2}>
-                      <Typography variant="subtitle1">
-                        Vật Liệu Trong Kho:
-                      </Typography>
-                      {matchingMaterials.map((mat, index) => (
-                        <Box
-                          key={index}
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1,
-                            p: 1,
-                            borderBottom: "1px solid #eee",
-                          }}
-                        >
-                          {/* <Avatar src={mat.image || "/default-material.png"} alt={mat.name} sx={{ width: 32, height: 32 }} /> */}
-                          <Box>
-                            <Typography variant="body2">
-                              {mat.material.name}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
+                  {currentDesign &&
+                    matchingMaterials &&
+                    matchingMaterials.length > 0 && (
+                      <Box mt={2}>
+                        <Typography variant="subtitle1">
+                          Vật Liệu Trong Kho:
+                        </Typography>
+                        {matchingMaterials.map((mat, index) => {
+                          // Tính tổng quantity của tất cả variant trong currentDesign
+                          const totalQuantity =
+                            currentDesign?.designsVariants?.reduce(
+                              (sum, variant) =>
+                                sum + variant.quantity * variant.ratio,
+                              0
+                            ) || 0;
+
+                          // Tìm material trong currentDesign để lấy meterUsed
+                          const designMat = currentDesign?.materials.find(
+                            (m) => m.materialId === mat.materialId
+                          );
+
+                          const required = designMat
+                            ? designMat.meterUsed * totalQuantity
+                            : 0;
+                          const available = mat.quantity;
+                          const isNotEnough = available < required;
+
+                          return (
+                            <Box
+                              key={index}
+                              sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 1,
+                                p: 1,
+                                borderBottom: "1px solid #eee",
+                              }}
                             >
-                              Số lượng có sẵn: {mat.quantity} m
-                            </Typography>
-                          </Box>
-                        </Box>
-                      ))}
-                    </Box>
-                  )}
+                              <Box>
+                                <Typography variant="body2">
+                                  {mat.name}
+                                </Typography>
+                                {isNotEnough ? (
+                                  <Typography
+                                    variant="caption"
+                                    sx={{ color: "error.main" }}
+                                  >
+                                    Có: {available} m / Cần:{" "}
+                                    {(required - available).toFixed(3)} m
+                                  </Typography>
+                                ) : (
+                                  <Typography
+                                    variant="caption"
+                                    sx={{ color: "success.main" }}
+                                  >
+                                    Có: {available} m / Dư:{" "}
+                                    {(available - required).toFixed(3)} m
+                                  </Typography>
+                                )}
+                              </Box>
+                              {/* Nút Order nếu không đủ */}
+                              {isNotEnough && (
+                                <Button
+                                  variant="contained"
+                                  size="small"
+                                  color="primary"
+                                  onClick={() =>
+                                    handleAddToCart(mat, available - required)
+                                  }
+                                >
+                                  Đặt hàng
+                                </Button>
+                              )}
+                            </Box>
+                          );
+                        })}
+                      </Box>
+                    )}
                 </Box>
-                {/* Upload hình ảnh */}
-                <Controller
+
+                {currentDesign && (
+                  <Box
+                    sx={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 2,
+                      p: 3,
+                      border: "1px solid",
+                      borderColor: "grey.300",
+                      borderRadius: 2,
+                      flex: 1,
+                    }}
+                  >
+                    <Typography>Thông Tin Sản Phẩm</Typography>
+                    {/* Input fields */}
+                    <TextField
+                      label="Tên sản phẩm"
+                      value={productInfo.productName}
+                      onChange={(e) =>
+                        handleProductDetailChange("productName", e.target.value)
+                      }
+                      fullWidth
+                    />
+
+                    <TextField
+                      label="Miêu tả"
+                      value={productInfo.description}
+                      onChange={(e) =>
+                        handleProductDetailChange("description", e.target.value)
+                      }
+                      multiline
+                      rows={3}
+                      fullWidth
+                    />
+
+                    <TextField
+                      label="Hướng dẫn bảo quản"
+                      value={productInfo.careInstruction}
+                      onChange={(e) =>
+                        handleProductDetailChange(
+                          "careInstruction",
+                          e.target.value
+                        )
+                      }
+                      multiline
+                      rows={2}
+                      fullWidth
+                    />
+
+                    {/* Checkbox group */}
+                    <FormControl component="fieldset">
+                      <FormLabel component="legend">Chọn tiêu chí</FormLabel>
+                      <FormGroup>
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={productInfo.designFeatures.ReduceWaste}
+                              onChange={(e) =>
+                                handleDesignFeatureChange(
+                                  "ReduceWaste",
+                                  e.target.checked
+                                )
+                              }
+                            />
+                          }
+                          label="Giảm rác thải ra môi trường"
+                        />
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={productInfo.designFeatures.LowImpactDyes}
+                              onChange={(e) =>
+                                handleDesignFeatureChange(
+                                  "LowImpactDyes",
+                                  e.target.checked
+                                )
+                              }
+                            />
+                          }
+                          label="Thuốc nhuộm và quy trình ít tác động đến môi trường"
+                        />
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={productInfo.designFeatures.Durable}
+                              onChange={(e) =>
+                                handleDesignFeatureChange(
+                                  "Durable",
+                                  e.target.checked
+                                )
+                              }
+                            />
+                          }
+                          label="Kết cấu bền chắc sử dụng lâu dài"
+                        />
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={
+                                productInfo.designFeatures.EthicallyManufactured
+                              }
+                              onChange={(e) =>
+                                handleDesignFeatureChange(
+                                  "EthicallyManufactured",
+                                  e.target.checked
+                                )
+                              }
+                            />
+                          }
+                          label="Quy trình sản xuất có trách nhiệm"
+                        />
+                      </FormGroup>
+                    </FormControl>
+                  </Box>
+                )}
+                <Controller // Upload hình ảnh
                   name="images"
                   control={control}
                   render={({ field, fieldState }) => (
@@ -2112,10 +3088,17 @@ export default function DesignerDashBoard() {
               </Box>
             </DialogContent>
             <DialogActions>
+              <Button onClick={() => setOpenCreateDialog(false)}>Đóng</Button>
               <Button
                 type="submit"
                 variant="contained"
-                startIcon={<AddIcon />}
+                startIcon={
+                  loading ? (
+                    <CircularProgress size={20} color="inherit" />
+                  ) : (
+                    <AddIcon />
+                  )
+                }
                 sx={{
                   backgroundColor: "black",
                   "&:hover": { backgroundColor: "#333" },
@@ -2143,10 +3126,11 @@ export default function DesignerDashBoard() {
               width: "100%", // or set a fixed px width like "800px"
             }}
           />
+
           {selectedDesignProduct && (
             <Dialog
-              open={openViewDialog}
-              onClose={() => setOpenViewDialog(false)}
+              open={openViewProductDialog}
+              onClose={() => setOpenViewProductDialog(false)}
               maxWidth="sm"
               fullWidth
             >
@@ -2170,13 +3154,318 @@ export default function DesignerDashBoard() {
                 </Grid>
               </DialogContent>
               <DialogActions>
-                <Button onClick={() => setOpenViewDialog(false)}>Đóng</Button>
-                {/* <Button variant="contained" color="primary">
-                Lưu
-              </Button> */}
+                <Button onClick={() => setOpenViewProductDialog(false)}>
+                  Đóng
+                </Button>
               </DialogActions>
             </Dialog>
           )}
+
+          {selectedProductDetail && (
+            <Dialog
+              open={openViewProductDetailDialog}
+              onClose={() => setOpenViewProductDetailDialog(false)}
+              maxWidth="md"
+              fullWidth
+            >
+              <DialogTitle>Thông Tin Sản Phẩm</DialogTitle>
+              <DialogContent dividers>
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 2,
+                    border: "1px solid",
+                    borderColor: "grey.300",
+                    borderRadius: 2,
+                    flex: 1,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: "flex",
+                      flexDirection: { xs: "column", md: "row" }, // cột trên mobile, hàng trên desktop
+                      gap: 3,
+                      p: 3,
+                    }}
+                  >
+                    {/* Left: Ảnh */}
+                    <Box flex={1} position="relative">
+                      {/* Nút Upload và Hủy */}
+                      <Box
+                        display="flex"
+                        gap={1}
+                        mb={2}
+                        flexDirection={"column"}
+                      >
+                        <Box display="flex" gap={1}>
+                          {/* Upload */}
+                          <Button variant="contained" component="label">
+                            Thay Ảnh
+                            <input
+                              type="file"
+                              hidden
+                              multiple // cho chọn nhiều ảnh
+                              accept=".jpeg,.png"
+                              onChange={(e) => {
+                                const files = e.target.files;
+                                if (!files || files.length === 0) return;
+
+                                // Lọc chỉ file jpeg/png
+                                const newFiles = Array.from(files).filter(
+                                  (file) =>
+                                    file.type === "image/jpeg" ||
+                                    file.type === "image/png"
+                                );
+
+                                if (newFiles.length === 0) {
+                                  alert("Chỉ chấp nhận file .jpeg hoặc .png");
+                                  return;
+                                }
+
+                                // Tạo URL tạm thời để preview
+                                const newUrls = newFiles.map((file) =>
+                                  URL.createObjectURL(file)
+                                );
+
+                                // Cập nhật cả file thật và gallery preview
+                                setProductInfo((prev) => ({
+                                  ...prev,
+                                  files: newFiles, // file thật để gửi lên backend
+                                  designImages: newUrls, // preview
+                                }));
+
+                                // Ảnh chính là ảnh đầu tiên
+                                setMainImage(newUrls[0]);
+                                e.target.value = "";
+                              }}
+                            />
+                          </Button>
+
+                          {/* Hủy */}
+                          <Button
+                            variant="outlined"
+                            color="secondary"
+                            onClick={() => {
+                              // reset về ảnh gốc từ selectedProductDetail
+                              setProductInfo((prev) => ({
+                                ...prev,
+                                designImages: selectedProductDetail.image || [], // preview
+                                files: [], // xóa file mới chưa upload
+                              }));
+                              setMainImage(selectedProductDetail.image?.[0]);
+                            }}
+                          >
+                            Hủy
+                          </Button>
+                        </Box>
+                        {/* Thông báo định dạng */}
+                        <Typography variant="caption" color="text.secondary">
+                          Chỉ chấp nhận file ảnh có đuôi .png hoặc .jpeg
+                        </Typography>
+                      </Box>
+                      {productInfo.designImages ? (
+                        <Box>
+                          {/* Ảnh chính */}
+                          <Box
+                            component="img"
+                            src={
+                              mainImage ||
+                              productInfo.designImages?.[0] ||
+                              DesignDefaultImage
+                            }
+                            alt="main"
+                            sx={{
+                              width: "100%",
+                              maxWidth: 500,
+                              aspectRatio: "1/1",
+                              objectFit: "cover",
+                              borderRadius: 2,
+                              mb: 2,
+                            }}
+                          />
+
+                          {/* Thumbnails */}
+                          <Box display="flex" gap={1}>
+                            {productInfo.designImages?.map((src, idx) => (
+                              <Box
+                                key={idx}
+                                flex={1}
+                                sx={{
+                                  borderRadius: 1,
+                                  overflow: "hidden",
+                                  border:
+                                    mainImage === src
+                                      ? "2px solid #1976d2"
+                                      : "2px solid transparent",
+                                  cursor: "pointer",
+                                  width: "100%",
+                                }}
+                                onClick={() => setMainImage(src)}
+                              >
+                                <Box
+                                  component="img"
+                                  src={src || DesignDefaultImage}
+                                  alt={`thumb-${idx}`}
+                                  sx={{
+                                    width: "100%",
+
+                                    objectFit: "fill",
+                                  }}
+                                />
+                              </Box>
+                            ))}
+                          </Box>
+                        </Box>
+                      ) : (
+                        <Box
+                          sx={{
+                            width: "100%",
+                            maxWidth: 500,
+                            aspectRatio: "1/1",
+                            borderRadius: 2,
+                            border: "2px dashed #ccc",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            color: "#999",
+                            fontSize: 16,
+                          }}
+                        >
+                          Không có hình ảnh
+                        </Box>
+                      )}
+                    </Box>
+
+                    {/* Right: Input fields */}
+                    <Box flex={1} display="flex" flexDirection="column" gap={2}>
+                      <TextField
+                        label="Tên sản phẩm"
+                        value={productInfo.productName}
+                        onChange={(e) =>
+                          handleProductDetailChange(
+                            "productName",
+                            e.target.value
+                          )
+                        }
+                        fullWidth
+                      />
+                      <TextField
+                        label="Miêu tả"
+                        value={productInfo.description}
+                        onChange={(e) =>
+                          handleProductDetailChange(
+                            "description",
+                            e.target.value
+                          )
+                        }
+                        multiline
+                        rows={3}
+                        fullWidth
+                      />
+                      <TextField
+                        label="Hướng dẫn bảo quản"
+                        value={productInfo.careInstruction}
+                        onChange={(e) =>
+                          handleProductDetailChange(
+                            "careInstruction",
+                            e.target.value
+                          )
+                        }
+                        multiline
+                        rows={2}
+                        fullWidth
+                      />
+                      {/* Checkbox group */}
+                      <FormControl component="fieldset">
+                        <FormLabel component="legend">Chọn tiêu chí</FormLabel>
+                        <FormGroup>
+                          <FormControlLabel
+                            control={
+                              <Checkbox
+                                checked={productInfo.designFeatures.ReduceWaste}
+                                onChange={(e) =>
+                                  handleDesignFeatureChange(
+                                    "ReduceWaste",
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                            }
+                            label="Giảm rác thải ra môi trường"
+                          />
+                          <FormControlLabel
+                            control={
+                              <Checkbox
+                                checked={
+                                  productInfo.designFeatures.LowImpactDyes
+                                }
+                                onChange={(e) =>
+                                  handleDesignFeatureChange(
+                                    "LowImpactDyes",
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                            }
+                            label="Thuốc nhuộm và quy trình ít tác động đến môi trường"
+                          />
+                          <FormControlLabel
+                            control={
+                              <Checkbox
+                                checked={productInfo.designFeatures.Durable}
+                                onChange={(e) =>
+                                  handleDesignFeatureChange(
+                                    "Durable",
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                            }
+                            label="Kết cấu bền chắc sử dụng lâu dài"
+                          />
+                          <FormControlLabel
+                            control={
+                              <Checkbox
+                                checked={
+                                  productInfo.designFeatures
+                                    .EthicallyManufactured
+                                }
+                                onChange={(e) =>
+                                  handleDesignFeatureChange(
+                                    "EthicallyManufactured",
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                            }
+                            label="Quy trình sản xuất có trách nhiệm"
+                          />
+                        </FormGroup>
+                      </FormControl>
+                    </Box>
+                  </Box>
+                </Box>
+              </DialogContent>
+              <DialogActions>
+                <Button
+                  variant="contained"
+                  onClick={handleUpdateProductDetail}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <CircularProgress size={24} color="inherit" />
+                  ) : (
+                    "Lưu"
+                  )}
+                </Button>
+                <Button onClick={() => setOpenViewProductDetailDialog(false)}>
+                  Đóng
+                </Button>
+              </DialogActions>
+            </Dialog>
+          )}
+
           <BootstrapDialog
             onClose={handleClose}
             aria-labelledby="customized-dialog-title"
@@ -2277,11 +3566,14 @@ export default function DesignerDashBoard() {
           />
           <Dialog
             open={openEditDialog}
-            onClose={() => setOpenEditDialog(false)}
+            onClose={() => {
+              setOpenEditDialog(false);
+              reloadTab2();
+            }}
             maxWidth="xl"
             fullWidth
           >
-            <DialogTitle>Chi Tiết Rập</DialogTitle>
+            <DialogTitle>Chi Tiết Kế Hoạch</DialogTitle>
             <DialogContent dividers>
               {selectedItem && (
                 <Box>
@@ -2377,7 +3669,7 @@ export default function DesignerDashBoard() {
                       variant="outlined"
                       onClick={() => setAddingNew(true)}
                     >
-                      Thêm Biến Thể
+                      Thêm Kế Hoạch
                     </Button>
                   </Box>
                   <Divider />
@@ -2608,7 +3900,14 @@ export default function DesignerDashBoard() {
               )}
             </DialogContent>
             <DialogActions>
-              <Button onClick={() => setOpenEditDialog(false)}>Đóng</Button>
+              <Button
+                onClick={() => {
+                  setOpenEditDialog(false);
+                  reloadTab2();
+                }}
+              >
+                Đóng
+              </Button>
               {/* <Button variant="contained" color="primary">
                 Lưu
               </Button> */}
@@ -2858,11 +4157,11 @@ export default function DesignerDashBoard() {
                                           case "main":
                                             return "Vải Chính";
                                           case "lining":
-                                            return "Vải Phụ";
-                                          case "trims":
                                             return "Vải Lót";
+                                          case "trims":
+                                            return "Phụ Liệu";
                                           case "other":
-                                            return "Vải Khác";
+                                            return "Khác";
                                           default:
                                             return part.materialStatus;
                                         }
@@ -2889,12 +4188,16 @@ export default function DesignerDashBoard() {
                   <Grid>
                     <Card>
                       <CardContent>
-                        <Typography variant="h6">Materials</Typography>
+                        <Typography variant="h6">
+                          Nguyên Liệu Sử Dụng
+                        </Typography>
                         <Table>
                           <TableHead>
                             <TableRow>
                               <TableCell>Nguyên Liệu</TableCell>
                               <TableCell>Mét Vải Sử Dụng</TableCell>
+                              <TableCell>Giá 1 Mét Vải</TableCell>
+                              <TableCell>Tổng Chi Phí</TableCell>
                             </TableRow>
                           </TableHead>
                           <TableBody>
@@ -2902,8 +4205,38 @@ export default function DesignerDashBoard() {
                               <TableRow key={m.materialId}>
                                 <TableCell>{m.materialName}</TableCell>
                                 <TableCell>{m.meterUsed} m</TableCell>
+                                <TableCell>
+                                  {new Intl.NumberFormat("vi-VN", {
+                                    style: "currency",
+                                    currency: "VND",
+                                  }).format(m.price)}
+                                </TableCell>
+                                <TableCell>
+                                  {new Intl.NumberFormat("vi-VN", {
+                                    style: "currency",
+                                    currency: "VND",
+                                  }).format(m.price * m.meterUsed)}
+                                </TableCell>
                               </TableRow>
                             ))}
+                            <TableRow>
+                              <TableCell colSpan={3} align="right">
+                                <strong>Tổng Chi Phí:</strong>
+                              </TableCell>
+                              <TableCell>
+                                <strong>
+                                  {new Intl.NumberFormat("vi-VN", {
+                                    style: "currency",
+                                    currency: "VND",
+                                  }).format(
+                                    designDraftDetail.materials.reduce(
+                                      (sum, m) => sum + m.price * m.meterUsed,
+                                      0
+                                    )
+                                  )}
+                                </strong>
+                              </TableCell>
+                            </TableRow>
                           </TableBody>
                         </Table>
                       </CardContent>
@@ -3009,107 +4342,219 @@ export default function DesignerDashBoard() {
         </Box>
       )}
 
-      {/* Bottom Part */}
-      <Box sx={{ width: "100%", display: "flex", gap: 3, margin: "30px 0" }}>
-        {/* Card Quản Lí Giao Hàng */}
-        <Card
-          sx={{
-            width: 300,
-            textAlign: "center",
-            p: 2,
-            flex: 1,
-            border: "1px solid rgba(0, 0, 0, 0.1)",
-          }}
-        >
-          <Box sx={{ display: "flex", margin: "10px 0", gap: 1 }}>
-            <LocalShippingOutlinedIcon
-              color="success"
-              sx={{ margin: "auto 0" }}
-            />
-            <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-              Quản Lý Đơn Hàng
+      {tabIndex === 1 && (
+        <Box mt={3}>
+          {/* Header */}
+          <Box
+            sx={{
+              pb: 1,
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Lịch Sử Sản Phẩm
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Các thay đổi gần đây
             </Typography>
           </Box>
-          <Stack spacing={2} marginBottom={3}>
-            {orders.map((item, index) => (
-              <Button
-                key={index}
-                variant="outlined"
-                sx={{
-                  borderColor: "rgba(0,0,0,0.1)",
-                  textTransform: "none",
-                }}
-              >
-                <Box sx={{ width: "100%", display: "flex" }}>
-                  <Box
-                    sx={{
-                      textAlign: "left",
-                      padding: "10px",
-                      display: "flex",
-                      flexDirection: "column",
-                      marginRight: "auto",
-                    }}
-                  >
-                    <Typography
-                      sx={{
-                        width: "100%",
-                        marginRight: "auto",
-                        fontWeight: "bold",
-                        color: "black",
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {item.product}
-                    </Typography>
-                    <Typography
-                      sx={{
-                        color: "black",
-                        opacity: "40%",
-                      }}
-                    >
-                      {item.orderId}
-                    </Typography>
-                  </Box>
-                  {/* Conditional Chip */}
-                  {item.status === 1 ? (
-                    <Chip
-                      label="Đang vận chuyển"
-                      sx={{
-                        backgroundColor: "rgba(219, 234, 254, 1)",
-                        color: "rgba(62, 92, 188, 1)",
-                      }}
-                    />
-                  ) : item.status === 2 ? (
-                    <Chip
-                      label="Chưa Xử Lý"
-                      sx={{
-                        backgroundColor: "rgba(220, 252, 231, 1)",
-                        color: "rgba(59, 129, 86, 1)",
-                      }}
-                    />
-                  ) : item.status === 3 ? (
-                    <Chip
-                      label="Đã hoàn thành"
-                      sx={{
-                        backgroundColor: "rgba(254, 249, 195, 1)",
-                        color: "rgba(139, 86, 23, 1)",
-                      }}
-                    />
-                  ) : (
-                    <Chip label="Không Xác Định" color="error" />
-                  )}
-                </Box>
-              </Button>
-            ))}
-          </Stack>
+          <DataGrid
+            rows={generateMockInventoryTransaction(
+              inventoryTransactions
+            ).filter((tx) => tx.inventoryType?.toLowerCase() === "product")}
+            columns={productTransaction_columns}
+            initialState={{
+              pagination: {
+                paginationModel: {
+                  pageSize: 5,
+                },
+              },
+            }}
+            getRowId={(row) => row.transactionId}
+            pageSizeOptions={[5]}
+            disableRowSelectionOnClick
+            sx={{
+              width: "100%", // or set a fixed px width like "800px"
+            }}
+          />
+        </Box>
+      )}
 
-          <Button variant="contained" color="success">
-            Xem toàn bộ đơn hàng
-          </Button>
-        </Card>
-      </Box>
+      {tabIndex === 3 && (
+        <Box mt={3}>
+          {/* Header */}
+          <Box
+            sx={{
+              pb: 1,
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Lịch Sử Vật Liệu
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Các thay đổi gần đây
+            </Typography>
+          </Box>
+          <DataGrid
+            rows={generateMockInventoryTransaction(
+              inventoryTransactions
+            ).filter((tx) => tx.inventoryType?.toLowerCase() === "material")}
+            columns={materialTransaction_columns}
+            initialState={{
+              pagination: {
+                paginationModel: {
+                  pageSize: 5,
+                },
+              },
+            }}
+            getRowId={(row) => row.transactionId}
+            pageSizeOptions={[5]}
+            disableRowSelectionOnClick
+            sx={{
+              width: "100%", // or set a fixed px width like "800px"
+            }}
+          />
+        </Box>
+      )}
+
+      {/* Tab Quản Lý Đơn Hàng */}
+      {tabIndex === 4 && (
+        <Box sx={{ width: "100%" }}>
+          <DesignerOrders />
+        </Box>
+      )}
+
+      {tabIndex !== 4 && (
+        <Box sx={{ width: "100%", display: "flex", gap: 3, my: 4 }}>
+          <Card
+            sx={{
+              width: "100%",
+              display: "flex",
+              flexDirection: "column",
+              p: 2,
+              border: "1px solid rgba(0,0,0,0.1)",
+              borderRadius: 3,
+              boxShadow: 2,
+            }}
+          >
+            {/* Header */}
+            <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
+              <LocalShippingOutlinedIcon color="success" />
+              <Typography variant="h6" fontWeight="bold" ml={1}>
+                Quản Lý Đơn Hàng
+              </Typography>
+            </Box>
+
+            {/* Danh sách đơn hàng */}
+            <Stack
+              spacing={1.5}
+              sx={{ flex: 1, overflowY: "auto", maxHeight: 280 }}
+            >
+              {orders.filter(
+                (item) => item.status.toLowerCase() !== "delivered"
+              ).length > 0 ? (
+                orders
+                  .filter((item) => item.status.toLowerCase() !== "delivered")
+                  .map((item, index) => (
+                    <Card
+                      key={index}
+                      variant="outlined"
+                      sx={{
+                        p: 1.5,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        borderColor: "rgba(0,0,0,0.08)",
+                        borderRadius: 2,
+                      }}
+                    >
+                      <Box>
+                        <Typography
+                          fontWeight="bold"
+                          fontSize={14}
+                          color="black"
+                          sx={{ mb: 0.5 }}
+                        >
+                          Đơn #{item.orderId}
+                        </Typography>
+                        <Typography fontSize={12} color="text.secondary">
+                          {new Date(item.orderDate).toLocaleDateString("vi-VN")}
+                        </Typography>
+                        <Typography fontSize={12} color="text.secondary">
+                          {item.sellerName}
+                        </Typography>
+                      </Box>
+
+                      {/* Trạng thái */}
+                      {item.status.toLowerCase() === "shipped" ? (
+                        <Chip
+                          label="Đang vận chuyển"
+                          size="small"
+                          sx={{
+                            backgroundColor: "rgba(219, 234, 254, 1)",
+                            color: "rgba(62, 92, 188, 1)",
+                          }}
+                        />
+                      ) : item.status.toLowerCase() === "processing" ? (
+                        <Chip
+                          label="Chờ xử lý"
+                          size="small"
+                          sx={{
+                            backgroundColor: "rgba(220, 252, 231, 1)",
+                            color: "rgba(59, 129, 86, 1)",
+                          }}
+                        />
+                      ) : (
+                        <Chip
+                          label="Không xác định"
+                          size="small"
+                          color="error"
+                        />
+                      )}
+                    </Card>
+                  ))
+              ) : (
+                <Box
+                  sx={{
+                    p: 4,
+                    textAlign: "center",
+                    border: "1px dashed rgba(0,0,0,0.2)",
+                    borderRadius: 2,
+                  }}
+                >
+                  <Typography fontSize={14} color="text.secondary">
+                    Chưa có order
+                  </Typography>
+                </Box>
+              )}
+            </Stack>
+
+            {/* Nút xem toàn bộ */}
+            <Button
+              variant="contained"
+              color="success"
+              sx={{ mt: 2, borderRadius: 2 }}
+              onClick={() => setTabIndex(4)}
+            >
+              Xem toàn bộ đơn hàng
+            </Button>
+          </Card>
+        </Box>
+      )}
+    </Box>
+  ) : (
+    <Box
+      sx={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        minHeight: 200,
+      }}
+    >
+      <CircularProgress />
     </Box>
   );
 }

@@ -25,12 +25,15 @@ import {
 } from "../../assets/icons/icon";
 import type { Fashion } from "../../types/Fashion";
 import {
+  FavoriteBorder,
   FavoriteBorderOutlined,
   Gradient,
   LocalShipping,
 } from "@mui/icons-material";
 import { grey } from "@mui/material/colors";
 import type { Design } from "../../services/api/designService";
+import { useCartStore } from "../../store/cartStore";
+import { toast } from "react-toastify";
 //example
 import ao_linen from "../../assets/pictures/example/ao-linen.webp";
 import { products } from "../../data/productsData";
@@ -40,16 +43,21 @@ interface FashionCardProps {
   onSelect?: (product: Design) => void;
   onAddToCart?: (product: Design) => void;
   onToggleFavorite?: (product: Design) => void;
+  onProductClick?: (product: Design) => void;
 }
 
 const FashionCard: React.FC<FashionCardProps> = ({
   product,
   type,
-  // onSelect,
-  // onAddToCart,
-  // onToggleFavorite,
+  onSelect,
+  onAddToCart,
+  onToggleFavorite,
+  onProductClick,
 }) => {
+  const [isFavorite, setIsFavorite] = useState(false);
   const navigate = useNavigate();
+  const addProductToCart = useCartStore((s) => s.addProductToCart);
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
   const getCategoryColor = (category?: string): string => {
     if (!category) return "#9e9e9e"; // default grey
     const colors: Record<string, string> = {
@@ -86,9 +94,34 @@ const FashionCard: React.FC<FashionCardProps> = ({
     }).format(price);
   };
 
+  const handleAddToCart = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+
+    if (product.productCount <= 0) {
+      toast.warning("Sản phẩm này hiện tại đã hết hàng");
+      return;
+    }
+
+    setIsAddingToCart(true);
+    try {
+      await addProductToCart({ productId: product.designId, quantity: 1 });
+      toast.success(`Đã thêm ${product.name} vào giỏ hàng!`);
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+      toast.error("Không thể thêm sản phẩm vào giỏ hàng");
+    } finally {
+      setIsAddingToCart(false);
+    }
+  };
+
+  const handleToggleFavorite = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsFavorite(!isFavorite);
+  };
+
   return (
     <Card
-      className="design-fashion-card"
       sx={{
         width: "95%",
         height: "95%",
@@ -130,24 +163,6 @@ const FashionCard: React.FC<FashionCardProps> = ({
             justifyContent: "space-between",
           }}
         >
-          {/* {product.isNew && (
-          <Chip
-            label="Mới"
-            size="small"
-            sx={{ mb: 1, bgcolor: "#e91e63", color: "white" }}
-          />
-        )} */}
-          {/* {product.isBestSeller && (
-          <Chip
-            label="Bán Chạy Nhất"
-            size="small"
-            sx={{
-              mb: 1,
-              backgroundColor: "rgba(245, 144, 56, 1)",
-              color: "white",
-            }}
-          />
-        )} */}
           <Chip
             icon={<EcoIcon />}
             label={`${product.recycledPercentage}% Bền Vững`}
@@ -171,8 +186,13 @@ const FashionCard: React.FC<FashionCardProps> = ({
             zIndex: 1,
             backgroundColor: "white",
           }}
+          onClick={handleToggleFavorite}
         >
-          <FavoriteBorderOutlined />
+          <FavoriteBorder
+            sx={{
+              color: isFavorite ? "#f44336" : grey[600],
+            }}
+          />
         </IconButton>
       </Box>
       {/* Product Image */}
@@ -200,9 +220,15 @@ const FashionCard: React.FC<FashionCardProps> = ({
           marginTop: "auto",
           cursor: "pointer",
         }}
-        onClick={() =>
-          navigate(`/detail/${product.designId}/${product.designer.designerId}`)
-        }
+        onClick={() => {
+          if (onProductClick) {
+            onProductClick(product);
+          } else {
+            navigate(
+              `/detail/${product.designId}/${product.designer.designerId}`
+            );
+          }
+        }}
       />
 
       {/* Content */}
@@ -431,20 +457,30 @@ const FashionCard: React.FC<FashionCardProps> = ({
           </Box>
 
           {/* Add To Cart */}
-          {/* <Button
-            variant="contained"
-            fullWidth
-            sx={{
-              backgroundColor: "rgba(22, 163, 74, 1)",
-            }}
-            onClick={(e) => {
-              e.stopPropagation(); // prevent navigation
-              e.preventDefault(); // prevent Link
-            }}
-          >
-            <AddToCart />
-            Thêm vào Cart
-          </Button> */}
+          {onAddToCart && (
+            <Button
+              variant="contained"
+              fullWidth
+              disabled={product.productCount <= 0 || isAddingToCart}
+              sx={{
+                backgroundColor:
+                  product.productCount <= 0 ? "#ccc" : "rgba(22, 163, 74, 1)",
+                "&:hover": {
+                  backgroundColor:
+                    product.productCount <= 0 ? "#ccc" : "rgba(20, 140, 65, 1)",
+                },
+                pointerEvents: "auto",
+              }}
+              onClick={handleAddToCart}
+            >
+              <AddToCart />
+              {isAddingToCart
+                ? "Đang thêm..."
+                : product.productCount <= 0
+                ? "Hết hàng"
+                : "Thêm vào giỏ"}
+            </Button>
+          )}
         </Box>
       </CardContent>
     </Card>

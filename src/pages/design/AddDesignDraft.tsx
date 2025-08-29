@@ -7,9 +7,11 @@ import {
   Card,
   CardContent,
   Chip,
+  CircularProgress,
   colors,
   Divider,
   FormControl,
+  FormHelperText,
   Grid,
   IconButton,
   InputLabel,
@@ -23,6 +25,7 @@ import {
   Tab,
   Tabs,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
@@ -56,16 +59,12 @@ import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import { v4 as uuidv4 } from "uuid";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  CardsFormSchema,
-  CardsFormType,
-} from "../../schemas/createDesignDraftSchema";
-import { CreateDesignFormValues } from "../../schemas";
-import { createDesignSchema } from "../../schemas/createDesignSchema";
+
 import {
   CreateDesignDraftFormValues,
   createDesignDraftSchema,
-} from "../../schemas/createDesignDraftTesting";
+  CardsFormType,
+} from "../../schemas/createDesignDraftSchema";
 import FileUpload from "../../components/FileUpload";
 import { useNavigate } from "react-router-dom";
 
@@ -151,6 +150,7 @@ export default function AddDesignDraft() {
     width: number;
     height: number;
     draftQuantity: number;
+    materialStatus: number;
     materialType: {
       typeId: number;
       typeName: string;
@@ -190,6 +190,7 @@ export default function AddDesignDraft() {
       width: 0,
       height: 0,
       draftQuantity: 1,
+      materialStatus: 0,
       materialType: {
         typeId: 0,
         typeName: "",
@@ -223,12 +224,13 @@ export default function AddDesignDraft() {
   };
 
   //Change Label
-  const handleChangeLabel = (id: string, newLabel: string) => {
+  const handleChangeLabel = (id: string, newValue: number) => {
     setCards((prev) =>
-      prev.map((card) => (card.id === id ? { ...card, label: newLabel } : card))
+      prev.map((card) =>
+        card.id === id ? { ...card, materialStatus: newValue } : card
+      )
     );
   };
-
   //Change Width
   const handleChangeWidth = (id: string, newWidth: number) => {
     setCards((prev) =>
@@ -378,49 +380,53 @@ export default function AddDesignDraft() {
     const area = item.width * item.height * item.draftQuantity;
 
     const calcNeedMaterial = (totalArea: number) =>
-      Math.ceil(((totalArea * 1.2) / 150 / 100) * 10) / 10; //(totalArea * (1 + 20 / 100)) là tính diện tích + phế liệu, /150 là 1 khổ vải là 150 cm, /100 đổi thành mét
+      Math.ceil(((totalArea * 1.2) / 150 / 100) * 10) / 10;
+    // (area * 1.2) thêm 20% hao phí
+    // /150: khổ vải 150 cm
+    // /100: đổi sang mét
+
     const needMaterialForThis = calcNeedMaterial(area);
 
     if (!acc[key]) {
-      const percentMaterialUsed = 1 / uniqueMaterialCount; // Ví dụ: 2 nguyên liệu => 0.5
-
-      // footprint của nguyên liệu này = footprint gốc * phần trăm chia đều
-      const carbonForThis = item.material.carbonFootprint * percentMaterialUsed;
-      const waterForThis = item.material.waterUsage * percentMaterialUsed;
-      const wasteForThis = item.material.wasteDiverted * percentMaterialUsed;
-      const sustainabilityScoreForThis =
-        item.material.sustainabilityScore * percentMaterialUsed;
       acc[key] = {
         ...item,
         totalArea: area,
         needMaterial: needMaterialForThis,
-        price: needMaterialForThis * item.material.pricePerUnit * 1000,
-        totalCarbon: carbonForThis,
-        totalWater: waterForThis,
-        totalWaste: wasteForThis,
-        sustainabilityScore: sustainabilityScoreForThis,
+        price: needMaterialForThis * item.material.pricePerUnit,
+
+        // tạm thời gán, sẽ update sau khi tính tổng
+        totalCarbon: 0,
+        totalWater: 0,
+        totalWaste: 0,
+        sustainabilityScore: 0,
         allDraftNames: [item.draftName],
       };
     } else {
       acc[key].totalArea += area;
       acc[key].needMaterial = calcNeedMaterial(acc[key].totalArea);
-      acc[key].price =
-        acc[key].needMaterial * acc[key].material.pricePerUnit * 1000;
-      acc[key].allDraftNames.push(item.draftName);
-
-      const percentMaterialUsed = 1 / uniqueMaterialCount;
-      acc[key].totalCarbon +=
-        item.material.carbonFootprint * percentMaterialUsed;
-      acc[key].totalWater += item.material.waterUsage * percentMaterialUsed;
-      acc[key].totalWaste += item.material.wasteDiverted * percentMaterialUsed;
-      acc[key].sustainabilityScore +=
-        item.material.sustainabilityScore * percentMaterialUsed;
-
+      acc[key].price = acc[key].needMaterial * acc[key].material.pricePerUnit;
       acc[key].allDraftNames.push(item.draftName);
     }
 
     return acc;
   }, {} as Record<number, any>);
+
+  // 🔑 Sau khi reduce xong, ta tính tổng tất cả needMaterial
+  const totalNeedMaterial = Object.values(groupedByMaterial).reduce(
+    (sum, mat: any) => sum + mat.needMaterial,
+    0
+  );
+
+  // 🔑 Rồi gán lại footprint dựa trên tỉ lệ thực tế
+  Object.values(groupedByMaterial).forEach((mat: any) => {
+    const percentMaterialUsed = mat.needMaterial / totalNeedMaterial;
+
+    mat.totalCarbon = mat.material.carbonFootprint * percentMaterialUsed;
+    mat.totalWater = mat.material.waterUsage * percentMaterialUsed;
+    mat.totalWaste = mat.material.wasteDiverted * percentMaterialUsed;
+    mat.sustainabilityScore =
+      mat.material.sustainabilityScore * percentMaterialUsed;
+  });
 
   // Step 2: Convert to array
   const groupedMaterial = Object.values(groupedByMaterial);
@@ -464,6 +470,18 @@ export default function AddDesignDraft() {
       0
     )
   );
+
+  enum MaterialStatus {
+    Main = 0,
+    Lining = 1,
+    Accessory = 2,
+  }
+
+  const materialStatusMap: Record<MaterialStatus, string> = {
+    [MaterialStatus.Main]: "Vải Chính",
+    [MaterialStatus.Lining]: "Vải Lót",
+    [MaterialStatus.Accessory]: "Phụ Liệu",
+  };
 
   const {
     register,
@@ -517,34 +535,81 @@ export default function AddDesignDraft() {
 
   const navigate = useNavigate();
 
+  const validateCards = (cards: any[]) => {
+    const errors: string[] = [];
+
+    if (!cards || cards.length === 0) {
+      errors.push("Bạn phải thêm ít nhất 1 mảnh rập.");
+      return errors;
+    }
+
+    cards.forEach((card, index) => {
+      if (!card.draftName)
+        errors.push(`Thiếu tên bản nháp cho thẻ #${index + 1}`);
+      if (!card.height) errors.push(`Thiếu chiều dài cho thẻ #${index + 1}`);
+      if (!card.width) errors.push(`Thiếu chiều rộng cho thẻ #${index + 1}`);
+      if (!card.draftQuantity)
+        errors.push(`Thiếu số lượng cho thẻ #${index + 1}`);
+      if (!card.material?.materialId)
+        errors.push(`Thiếu chất liệu cho thẻ #${index + 1}`);
+    });
+
+    return errors;
+  };
+
+  const onError = (errors: any) => {
+    // lấy tất cả lỗi và show toast
+    Object.values(errors).forEach((err: any) => {
+      if (err?.message) toast.error(err.message);
+    });
+  };
+
   const onSubmit = async (formData: any) => {
-    // Ví dụ: tính toán materialsJson để gửi API
-    const materials = (() => {
-      const uniqueCount = groupedMaterial.length; // số loại material khác nhau
+    const files: File[] = formData.sketchImages || [];
+    for (const file of files) {
+      const ext = file.name.split(".").pop()?.toLowerCase();
+      if (ext !== "png" && ext !== "jpeg") {
+        toast.error("Chỉ chấp nhận file PNG/JPEG");
+        return;
+      }
+    }
+    if (!designTypeData) {
+      toast.error("Chọn loại thời trang");
+      return;
+    }
 
-      return groupedMaterial.map((item) => {
-        const meterUsed = Math.round(item.needMaterial * 10) / 10; // đã là mét, làm tròn 1 chữ số thập phân
-        const percentageUsed =
-          uniqueCount === 1 ? 100 : Math.round((100 / uniqueCount) * 10) / 10;
+    // Validate cards
+    const cardErrors = validateCards(cards);
+    if (cardErrors.length > 0) {
+      cardErrors.forEach((msg) => toast.error(msg));
+      return;
+    }
 
-        return {
-          materialId: item.material.materialId,
-          meterUsed,
-          percentageUsed,
-        };
-      });
-    })();
+    // Build materials
+    const materials = groupedMaterial.map((item) => {
+      const meterUsed = Math.round(item.needMaterial * 10) / 10;
+      const percentageUsed =
+        groupedMaterial.length === 1
+          ? 100
+          : Math.round((100 / groupedMaterial.length) * 10) / 10;
 
-    //Tính DraftPartJson
-    const cardsJson = cards.map((card) => {
       return {
-        name: card.draftName,
-        length: card.height,
-        width: card.width,
-        quantity: card.draftQuantity,
-        materialId: card.material.materialId,
+        materialId: item.material.materialId,
+        meterUsed,
+        percentageUsed,
       };
     });
+
+    // Build cardsJson
+    const cardsJson = cards.map((card) => ({
+      name: card.draftName,
+      length: card.height,
+      width: card.width,
+      quantity: card.draftQuantity,
+      materialId: card.material.materialId,
+      materialStatus: card.materialStatus,
+    }));
+
     const payload = {
       ...formData,
       designTypeId: designTypeData,
@@ -560,17 +625,13 @@ export default function AddDesignDraft() {
       draftPartsJson: JSON.stringify(cardsJson),
     };
 
-    console.log("📦 Payload gửi API:", payload);
     try {
       setLoading(true);
-      console.log("Submitted:", payload);
-
       const result = await DesignService.createDesignDraft(payload);
       toast.success("Gửi đơn thành công!");
       navigate("/designer/dashboard?tab=design");
-    } catch (err) {
+    } catch (err: any) {
       console.error("❌ Error submitting application:", err);
-      console.error("❌ Error message:", err.message);
       toast.error("Có lỗi xảy ra khi gửi đơn.");
     } finally {
       setLoading(false);
@@ -599,11 +660,7 @@ export default function AddDesignDraft() {
           <Typography color="text.primary">Thiết Kế Rập</Typography>
         </Breadcrumbs>
       </AppBar>
-      <form
-        onSubmit={handleSubmit(onSubmit, (errors) =>
-          console.log("Validation lỗi:", errors)
-        )}
-      >
+      <form onSubmit={handleSubmit(onSubmit, onError)}>
         {/* Top Part */}
         <Box sx={{ width: "100%", display: "flex", padding: 2 }}>
           {/* Title */}
@@ -648,41 +705,52 @@ export default function AddDesignDraft() {
                 paddingBottom: 2,
               }}
             >
-              <Button
-                variant="outlined"
-                startIcon={<SaveAltIcon />}
-                sx={{
-                  color: "black",
-                  borderColor: "black",
-                  textTransform: "none",
-                }}
-              >
-                Mẫu
-              </Button>
+              <Tooltip title="Coming soon">
+                <Button
+                  variant="outlined"
+                  startIcon={<SaveAltIcon />}
+                  sx={{
+                    color: "black",
+                    borderColor: "black",
+                    textTransform: "none",
+                  }}
+                >
+                  Mẫu
+                </Button>
+              </Tooltip>
               <Button
                 type="submit"
                 variant="outlined"
-                startIcon={<SaveOutlinedIcon />}
+                startIcon={
+                  loading ? (
+                    <CircularProgress size={20} color="inherit" />
+                  ) : (
+                    <SaveOutlinedIcon />
+                  )
+                }
                 sx={{
                   color: "black",
                   borderColor: "black",
                   textTransform: "none",
                 }}
+                disabled={loading}
               >
-                Lưu
+                {loading ? "Đang lưu..." : "Lưu"}
               </Button>
-              <Button
-                variant="contained"
-                startIcon={<ShareOutlinedIcon sx={{ color: "white" }} />}
-                sx={{
-                  backgroundColor: "rgba(22, 163, 74, 1)",
-                  color: "white",
-                  borderColor: "rgba(22, 163, 74, 1)",
-                  textTransform: "none",
-                }}
-              >
-                Chia Sẻ
-              </Button>
+              <Tooltip title="Coming soon">
+                <Button
+                  variant="contained"
+                  startIcon={<ShareOutlinedIcon sx={{ color: "white" }} />}
+                  sx={{
+                    backgroundColor: "rgba(22, 163, 74, 1)",
+                    color: "white",
+                    borderColor: "rgba(22, 163, 74, 1)",
+                    textTransform: "none",
+                  }}
+                >
+                  Chia Sẻ
+                </Button>
+              </Tooltip>
             </Box>
           </Box>
         </Box>
@@ -805,27 +873,41 @@ export default function AddDesignDraft() {
                   <Controller
                     name="sketchImages"
                     control={control}
-                    rules={{ required: "Cần thêm hình ảnh" }}
+                    rules={{
+                      required: "Cần thêm hình ảnh",
+                      validate: (files: File[]) => {
+                        if (!files || files.length === 0)
+                          return "Cần thêm hình ảnh";
+                        for (const file of files) {
+                          const ext = file.name.split(".").pop()?.toLowerCase();
+                          if (ext !== "png" && ext !== "jpeg") {
+                            return "Chỉ chấp nhận file PNG/JPEG";
+                          }
+                        }
+                        return true;
+                      },
+                    }}
                     render={({ field, fieldState }) => (
                       <FileUpload
                         label=""
                         files={
-                          field.value
-                            ? Array.isArray(field.value)
-                              ? field.value
-                              : [field.value]
+                          Array.isArray(field.value)
+                            ? field.value
+                            : field.value
+                            ? [field.value]
                             : []
                         }
                         onFilesChange={(files) => field.onChange(files)}
                         accept="image/*"
                         maxSize={5}
-                        required={!!fieldState.error} // shows red border or error state
-                        helperText={fieldState.error?.message} // show the message
+                        required={!!fieldState.error}
+                        helperText={fieldState.error?.message}
                       />
                     )}
                   />
                   <Typography variant="caption" sx={{ mt: 2 }}>
-                    Thêm tối đa 1 hình ảnh bổ sung để dễ phân biệt rập
+                    Thêm tối đa 1 hình ảnh bổ sung để dễ phân biệt rập (Định
+                    dạng PNG/JPEG)
                   </Typography>
                 </Grid>
                 <Box display={"flex"} flexDirection={"column"} gap={1}>
@@ -838,7 +920,6 @@ export default function AddDesignDraft() {
                           label="Tên rập"
                           {...register("name")}
                           error={!!errors.name}
-                          helperText={errors.name?.message}
                         />
                       </Box>
                     </Grid>
@@ -855,9 +936,13 @@ export default function AddDesignDraft() {
                             value={designTypeData}
                             label="Loại Thời Trang"
                             onChange={handleChangeDesign}
+                            error={!!errors.designTypeId}
                           >
                             {designType.map((dt) => (
-                              <MenuItem value={dt.itemTypeId}>
+                              <MenuItem
+                                key={dt.itemTypeId}
+                                value={dt.itemTypeId}
+                              >
                                 {dt.typeName}
                               </MenuItem>
                             ))}
@@ -883,13 +968,7 @@ export default function AddDesignDraft() {
 
                             const intValue = parseInt(value, 10);
 
-                            if (!isNaN(intValue)) {
-                              if (intValue < 16000) {
-                                setLaborCost(16000); // nếu nhỏ hơn 16000 thì reset về 16000
-                              } else {
-                                setLaborCost(intValue);
-                              }
-                            }
+                            setLaborCost(intValue);
                           }}
                           inputProps={{ min: 16000, step: 1 }}
                         />
@@ -931,8 +1010,7 @@ export default function AddDesignDraft() {
                         placeholder="Nhập vào"
                         sx={{ width: "100%", height: "100%" }}
                         {...register("description")}
-                        error={!!errors.name}
-                        helperText={errors.name?.message}
+                        error={!!errors.description}
                       />
                     </Grid>
                   </Grid>
@@ -1184,7 +1262,7 @@ export default function AddDesignDraft() {
                                       />
                                       <TextField
                                         id="height"
-                                        label="Cao (cm)"
+                                        label="Dài (cm)"
                                         type="number"
                                         defaultValue="0"
                                         InputLabelProps={{
@@ -1253,21 +1331,22 @@ export default function AddDesignDraft() {
                                         <FormControl fullWidth>
                                           <Select
                                             id="lining-select"
-                                            value={card.label}
-                                            onChange={(e) =>
-                                              handleChangeLabel(
-                                                card.id,
-                                                e.target.value
-                                              )
+                                            value={card.materialStatus}
+                                            onChange={
+                                              (e) =>
+                                                handleChangeLabel(
+                                                  card.id,
+                                                  e.target.value
+                                                ) // ép thành int
                                             }
                                           >
-                                            <MenuItem value={"Chính"}>
+                                            <MenuItem value={0}>
                                               Vải Chính
                                             </MenuItem>
-                                            <MenuItem value={"Lót"}>
+                                            <MenuItem value={1}>
                                               Vải Lót
                                             </MenuItem>
-                                            <MenuItem value={"Phụ Liệu"}>
+                                            <MenuItem value={2}>
                                               Phụ Liệu
                                             </MenuItem>
                                           </Select>
@@ -1282,7 +1361,9 @@ export default function AddDesignDraft() {
                                           <Select
                                             labelId="material-type-label"
                                             id="materialType-select"
-                                            value={card.materialType.typeId}
+                                            value={
+                                              card.materialType.typeId || ""
+                                            }
                                             label="Loại Vật Liệu"
                                             onChange={async (e) => {
                                               const selected =
@@ -1311,11 +1392,17 @@ export default function AddDesignDraft() {
                                         </FormControl>
                                       </Box>
                                       {/* Vải Sử Dụng */}
-                                      {card.materialType.typeId && (
-                                        <Box sx={{ width: 200 }}>
+                                      {Boolean(card.materialType?.typeId) && (
+                                        <Box
+                                          sx={{
+                                            display: "inline-block",
+                                            width: "auto",
+                                          }}
+                                        >
                                           <FormControl fullWidth>
                                             <Autocomplete
                                               id="materialUsed-autocomplete"
+                                              sx={{ minWidth: 300 }}
                                               options={
                                                 materialMap[card.id] || []
                                               }
@@ -1354,6 +1441,48 @@ export default function AddDesignDraft() {
                                                   label="Vải Sử Dụng"
                                                 />
                                               )}
+                                              // 👇 hiển thị thêm thông tin trong dropdown
+                                              renderOption={(props, option) => (
+                                                <li
+                                                  {...props}
+                                                  key={option.materialId}
+                                                >
+                                                  <Box
+                                                    sx={{
+                                                      display: "flex",
+                                                      flexDirection: "column",
+                                                    }}
+                                                  >
+                                                    <Typography
+                                                      variant="body1"
+                                                      fontWeight="bold"
+                                                    >
+                                                      {option.name}
+                                                    </Typography>
+                                                    <Typography
+                                                      variant="body2"
+                                                      color="text.secondary"
+                                                    >
+                                                      Nhà cung cấp:{" "}
+                                                      {option.supplierName ||
+                                                        "N/A"}
+                                                    </Typography>
+                                                    <Typography
+                                                      variant="body2"
+                                                      sx={{
+                                                        color:
+                                                          option.sustainabilityColor ||
+                                                          "green",
+                                                      }}
+                                                    >
+                                                      Điểm bền vững:{" "}
+                                                      {option.sustainabilityScore ??
+                                                        "-"}
+                                                      %
+                                                    </Typography>
+                                                  </Box>
+                                                </li>
+                                              )}
                                               fullWidth
                                             />
                                           </FormControl>
@@ -1361,24 +1490,34 @@ export default function AddDesignDraft() {
                                       )}
                                     </Box>
                                   </Box>
-                                  <Chip
-                                    icon={
-                                      <SquareFootIcon
-                                        sx={{ colors: "black" }}
-                                      />
-                                    }
-                                    label={`${card.width} x ${card.height} cm (Size M)`}
-                                    size="medium"
+                                  <Box
                                     sx={{
-                                      backgroundColor: "white",
-                                      border: "1px solid rgba(0, 0, 0, 0.3)",
-                                      color: "black",
-                                      fontSize: "15px",
-                                      fontWeight: "bold",
-                                      margin: "auto",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "space-between",
                                       mt: 2,
                                     }}
-                                  />
+                                  >
+                                    <Chip
+                                      icon={
+                                        <SquareFootIcon
+                                          sx={{ color: "black" }}
+                                        />
+                                      }
+                                      label={`${card.width} x ${card.height} cm (Size M)`}
+                                      size="medium"
+                                      sx={{
+                                        backgroundColor: "white",
+                                        border: "1px solid rgba(0, 0, 0, 0.3)",
+                                        color: "black",
+                                        fontSize: "15px",
+                                        fontWeight: "bold",
+                                      }}
+                                    />
+                                    <Typography sx={{ fontWeight: "bold" }}>
+                                      #{index + 1}
+                                    </Typography>
+                                  </Box>
                                 </CardContent>
                               </Card>
                             </Grid>
@@ -1456,7 +1595,11 @@ export default function AddDesignDraft() {
                               </Typography>
                               <Chip
                                 variant="outlined"
-                                label={m.label}
+                                label={
+                                  materialStatusMap[
+                                    m.materialStatus as MaterialStatus
+                                  ] || "Khác"
+                                }
                                 size="small"
                                 sx={{ ml: 1, fontWeight: "bold" }}
                               />

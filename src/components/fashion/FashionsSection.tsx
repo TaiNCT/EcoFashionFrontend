@@ -18,6 +18,7 @@ interface ProductsSectionProps {
   title?: string;
   type?: string;
   onProductSelect?: (product: Design) => void;
+  onProductClick?: (product: Design) => void;
   onAddToCart?: (product: Design) => void;
   onToggleFavorite?: (product: Design) => void;
   onViewMore?: () => string;
@@ -29,6 +30,7 @@ const FashionsSection: React.FC<ProductsSectionProps> = ({
   title,
   type,
   onProductSelect,
+  onProductClick,
   onAddToCart,
   onToggleFavorite,
   onViewMore,
@@ -119,7 +121,7 @@ const FashionsSection: React.FC<ProductsSectionProps> = ({
         <Grid container spacing={2}>
           {visibleProducts.map((product) => (
             <Grid key={product.designId} size={3}>
-              {type === "special" ? (
+              {type ? (
                 <div className="design-card">
                   <FashionCard
                     product={product}
@@ -127,6 +129,7 @@ const FashionsSection: React.FC<ProductsSectionProps> = ({
                     onSelect={onProductSelect}
                     onAddToCart={onAddToCart}
                     onToggleFavorite={onToggleFavorite}
+                    onProductClick={onProductClick}
                   />
                 </div>
               ) : (
@@ -136,6 +139,7 @@ const FashionsSection: React.FC<ProductsSectionProps> = ({
                   onSelect={onProductSelect}
                   onAddToCart={onAddToCart}
                   onToggleFavorite={onToggleFavorite}
+                  onProductClick={onProductClick}
                 />
               )}
             </Grid>

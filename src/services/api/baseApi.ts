@@ -4,8 +4,8 @@ import type { AxiosResponse } from "axios";
 
 // Determine API base URL based on environment
 const API_BASE_URL = import.meta.env.DEV
-  ? "https://ecofashionbe-production.up.railway.app/api"
-  : "https://ecofashionbe-production.up.railway.app/api";
+  ? "http://localhost:5148/api"
+  : "https://yourdomain.com/api";
 
 // Create axios instance with common config
 export const apiClient = axios.create({
